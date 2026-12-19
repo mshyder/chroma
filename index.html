@@ -1,0 +1,2617 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Chroma — cinematic colour grading for your photos. Film stocks, Hollywood grades and creator looks, processed entirely on your phone.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chroma">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Chroma</title>
+<style>/* Chroma — visual design. Dark, photo-first, liquid-glass chrome. */
+:root {
+  --bg: #000;
+  --text: #f5f5f7;
+  --text2: rgba(235, 235, 245, 0.62);
+  --text3: rgba(235, 235, 245, 0.32);
+  --fill: rgba(120, 120, 128, 0.22);
+  --fill2: rgba(255, 255, 255, 0.12);
+  --accent: #ffc94d;
+  --accent-ink: #1d1400;
+  --radius: 30px;
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --spring: cubic-bezier(0.34, 1.36, 0.5, 1);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Roboto", "Segoe UI", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; -webkit-appearance: none; appearance: none; }
+button:disabled { opacity: 0.32; cursor: default; }
+[hidden] { display: none !important; }
+.ic { display: block; flex: none; }
+
+/* ── liquid glass ── */
+.glass {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.03) 40%, rgba(255, 255, 255, 0.02)),
+    rgba(28, 28, 32, 0.52);
+  -webkit-backdrop-filter: blur(30px) saturate(1.9);
+  backdrop-filter: blur(30px) saturate(1.9);
+  border: 0.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -0.5px 0 rgba(255, 255, 255, 0.05), 0 12px 40px rgba(0, 0, 0, 0.42);
+}
+.gbtn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  height: 44px; padding: 0 16px; border-radius: 99px; font-size: 15px; font-weight: 600;
+  transition: transform 0.25s var(--spring), background 0.2s;
+}
+.gbtn:active, .btn:active, .chip:active, .dial:active .ring, .look:active .thumb { transform: scale(0.94); }
+.gbtn.round { width: 44px; padding: 0; }
+.gbtn.accent { background: var(--accent); color: var(--accent-ink); font-weight: 700; padding: 0 18px; box-shadow: 0 6px 22px rgba(255, 190, 60, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+.gbtn.on { background: rgba(255, 255, 255, 0.9); color: #000; }
+.btn {
+  white-space: nowrap;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 50px; padding: 0 22px; border-radius: 99px; font-size: 16px; font-weight: 650;
+  transition: transform 0.25s var(--spring), opacity 0.2s;
+}
+.btn.primary { background: #fff; color: #000; }
+.btn.glass { color: #fff; }
+.btn.wide { width: 100%; }
+.btn.danger { color: #ff6961; }
+.eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); }
+.scroller { display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+.scroller::-webkit-scrollbar { display: none; }
+
+/* ── HOME ── */
+#home {
+  position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden;
+  padding: calc(var(--sat) + 14px) calc(var(--sar) + 0px) calc(var(--sab) + 40px) calc(var(--sal) + 0px);
+}
+.home-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 0; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
+.mark {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: conic-gradient(from 210deg, #19c6c6, #2a7bff, #9b5cff, #ff4f8b, #ff8a3d, #ffc94d, #19c6c6);
+  box-shadow: inset 0 0 0 7px #000, 0 0 18px rgba(255, 160, 80, 0.35);
+}
+.tagline { margin: 4px 20px 18px; color: var(--text2); font-size: 16px; }
+.hero {
+  position: relative; margin: 0 16px; border-radius: 34px; overflow: hidden;
+  aspect-ratio: 4 / 5; max-height: 64vh; width: calc(100% - 32px); background: #111;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+}
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; cursor: pointer; }
+.hero canvas.fadein { animation: fade 0.9s var(--ease); }
+@keyframes fade { from { opacity: 0.35; filter: blur(6px); } to { opacity: 1; filter: none; } }
+.hero-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.82) 100%); }
+.hero-copy { position: absolute; left: 22px; right: 22px; bottom: 92px; pointer-events: none; }
+.hero-copy h2 { margin: 6px 0 4px; font-size: 32px; font-weight: 800; letter-spacing: -0.025em; }
+.hero-copy p { margin: 0; color: rgba(255, 255, 255, 0.78); font-size: 15px; line-height: 1.35; }
+.hero-actions { position: absolute; left: 16px; right: 16px; bottom: 18px; display: flex; gap: 10px; }
+.hero-actions .btn { flex: 1; padding: 0 14px; }
+.sec { margin: 30px 20px 12px; font-size: 22px; font-weight: 750; letter-spacing: -0.02em; }
+.recents { gap: 12px; padding: 0 20px 4px; }
+.recent { position: relative; flex: none; width: 112px; text-align: left; }
+.recent img { width: 112px; height: 140px; object-fit: cover; border-radius: 18px; display: block; background: #1a1a1c; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.1); }
+.recent span { display: block; margin-top: 6px; font-size: 12.5px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent .del { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.collection { margin-bottom: 22px; }
+.col-head { display: flex; flex-direction: column; padding: 0 20px 10px; }
+.col-head h4 { margin: 0; font-size: 17px; font-weight: 700; }
+.col-head span { font-size: 13px; color: var(--text2); margin-top: 2px; }
+.col-row { gap: 10px; padding: 0 20px; scroll-snap-type: x proximity; scroll-padding: 20px; }
+.shelf-look { flex: none; width: 120px; scroll-snap-align: start; text-align: left; }
+.shelf-look canvas { width: 120px; height: 150px; border-radius: 18px; display: block; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.1); transition: transform 0.3s var(--spring); }
+.shelf-look:active canvas { transform: scale(0.95); }
+.shelf-look span { display: block; margin-top: 7px; font-size: 13px; font-weight: 600; }
+.foot { text-align: center; color: var(--text3); font-size: 12.5px; line-height: 1.5; margin: 26px 24px 0; }
+
+/* ── EDITOR ── */
+#editor { position: fixed; inset: 0; display: flex; flex-direction: column; overflow: clip; background: #000; }
+#panel .scroller { scroll-behavior: auto; }
+#ambient { position: absolute; inset: -20%; width: 140%; height: 140%; filter: blur(70px) saturate(1.5); opacity: 0.38; pointer-events: none; }
+.topbar {
+  position: absolute; z-index: 10; top: 0; left: 0; right: 0;
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: calc(var(--sat) + 8px) calc(var(--sar) + 12px) 8px calc(var(--sal) + 12px);
+  pointer-events: none;
+}
+.topbar > * { pointer-events: auto; }
+.gcap { display: flex; border-radius: 99px; height: 44px; padding: 0 4px; }
+.gcap button { width: 44px; height: 44px; display: grid; place-items: center; }
+.tb-right { display: flex; gap: 8px; }
+#stage {
+  position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden;
+  margin-top: calc(var(--sat) + 60px); touch-action: none; cursor: grab;
+}
+#frame { position: relative; transform-origin: center center; will-change: transform; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); }
+#frame.anim { transition: transform 0.26s var(--ease); }
+#view { display: block; width: 100%; height: 100%; }
+.cropgrid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.25s;
+  border: 1px solid rgba(255,255,255,0.85);
+  background:
+    linear-gradient(90deg, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px)),
+    linear-gradient(180deg, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
+}
+body[data-tab="crop"] .cropgrid { opacity: 1; }
+body[data-tab="crop"] #stage { cursor: move; }
+#origBadge {
+  position: absolute; top: 10px; left: 50%; transform: translate(-50%, -8px); opacity: 0;
+  padding: 6px 12px; border-radius: 99px; font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  background: rgba(0, 0, 0, 0.55); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  transition: opacity 0.18s, transform 0.25s var(--spring); pointer-events: none;
+}
+#origBadge.on { opacity: 1; transform: translate(-50%, 0); }
+
+.dock {
+  position: relative; z-index: 5; flex: none;
+  margin: 0 calc(var(--sar) + 8px) calc(var(--sab) + 8px) calc(var(--sal) + 8px);
+  border-radius: 34px; padding-top: 10px;
+}
+#panel { min-height: 192px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.tabs {
+  position: relative; display: grid; grid-template-columns: repeat(4, 1fr);
+  margin: 6px 8px 8px; padding: 4px; border-radius: 99px; background: rgba(0, 0, 0, 0.28);
+}
+.tabs .pill {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 4); border-radius: 99px;
+  background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 10px rgba(0,0,0,0.25);
+  transition: transform 0.45s var(--spring);
+}
+.tabs button {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 7px 0 6px; font-size: 10.5px; font-weight: 650; color: var(--text2); transition: color 0.2s;
+}
+.tabs button.on { color: #fff; }
+.tabs button.on .ic { color: var(--accent); }
+
+/* chips */
+.chips { gap: 4px; padding: 0 12px; }
+.chip { flex: none; padding: 7px 14px; border-radius: 99px; font-size: 13.5px; font-weight: 650; color: var(--text2); transition: background 0.2s, color 0.2s, transform 0.25s var(--spring); white-space: nowrap; }
+.chip.on { background: rgba(255, 255, 255, 0.15); color: #fff; }
+.chips.groups { padding-top: 2px; }
+
+/* looks */
+.looks-top { min-height: 52px; display: flex; flex-direction: column; justify-content: center; }
+.looks-row { gap: 10px; padding: 6px 14px 2px; scroll-snap-type: x proximity; scroll-padding: 14px; }
+.look { flex: none; width: 68px; display: flex; flex-direction: column; align-items: center; gap: 6px; scroll-snap-align: start; }
+.look .thumb { position: relative; width: 66px; height: 84px; border-radius: 15px; overflow: hidden; background: #1c1c1e; transition: transform 0.3s var(--spring), box-shadow 0.2s; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.12); }
+.look canvas { display: block; width: 100%; height: 100%; }
+.look.on .thumb { box-shadow: 0 0 0 2px rgba(20,20,22,0.9), 0 0 0 4px var(--accent); }
+.look .tick { display: none; position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; border-radius: 50%; place-items: center; background: rgba(0, 0, 0, 0.5); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.look.on .tick { display: grid; }
+.look span { font-size: 11.5px; color: var(--text2); white-space: nowrap; max-width: 76px; overflow: hidden; text-overflow: ellipsis; }
+.look.on span { color: #fff; font-weight: 650; }
+.look-info { display: flex; align-items: center; gap: 8px; margin: 0 16px 4px; min-height: 24px; font-size: 12.5px; color: var(--text2); text-align: left; }
+.look-info b { color: #fff; font-weight: 650; white-space: nowrap; }
+.look-info span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look-info.muted { justify-content: center; }
+
+/* ruler */
+.tool-top { min-height: 70px; display: flex; flex-direction: column; justify-content: center; }
+.ruler { padding: 2px 16px 0; }
+.r-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; padding: 0 4px; }
+.r-label { color: var(--text2); font-weight: 600; }
+.r-val { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text2); transition: color 0.2s; }
+.ruler.changed .r-val { color: var(--accent); }
+.r-track {
+  position: relative; height: 38px; overflow: hidden; touch-action: none; cursor: ew-resize;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent);
+}
+.r-ticks {
+  position: absolute; left: 50%; top: 12px; height: 18px; will-change: transform;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.6) 0 1.5px, transparent 1.5px 50px) 0 0 / 100% 18px no-repeat,
+    repeating-linear-gradient(90deg, rgba(255,255,255,0.26) 0 1px, transparent 1px 10px) 0 4px / 100% 10px no-repeat;
+}
+.ruler.compact .r-track { height: 32px; }
+.ruler.compact .r-ticks { top: 9px; height: 15px; background-size: 100% 15px, 100% 8px; }
+.r-zero { position: absolute; top: -8px; width: 5px; height: 5px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
+.r-needle { position: absolute; left: 50%; top: 6px; bottom: 4px; width: 3px; margin-left: -1.5px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 0.5px rgba(0,0,0,0.3), 0 0 10px rgba(0,0,0,0.6); transition: transform 0.2s var(--spring); }
+.r-track.active .r-needle { transform: scaleY(1.15); background: var(--accent); }
+
+/* dials */
+.dials { gap: 4px; padding: 4px 12px 2px; }
+.dial { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text2); }
+.dial .ring { position: relative; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.07); transition: background 0.2s, transform 0.25s var(--spring), color 0.2s; }
+.dial .arc { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.dial .arc circle { fill: none; stroke: var(--accent); stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0 100; transform-box: fill-box; transform-origin: center; transition: stroke-dasharray 0.15s; }
+.dial.on .ring { background: rgba(255, 255, 255, 0.17); color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.dial.touched .ring { color: var(--accent); }
+.dial .lbl { font-size: 11px; font-weight: 600; white-space: nowrap; }
+.dial.on .lbl { color: #fff; }
+.dial.action .ring { background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2); color: #fff; }
+
+/* segmented control */
+.seg { display: flex; padding: 2px; border-radius: 11px; background: var(--fill); gap: 2px; }
+.seg button { flex: 1; padding: 8px 6px; border-radius: 9px; font-size: 13.5px; font-weight: 650; color: var(--text2); transition: background 0.2s, color 0.2s; white-space: nowrap; }
+.seg button.on { background: rgba(255, 255, 255, 0.2); color: #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); }
+.seg-row { padding: 0 16px; display: flex; flex-direction: column; gap: 8px; }
+.seg-label { font-size: 13px; font-weight: 600; color: var(--text2); padding-left: 4px; }
+
+/* grade wheels */
+.adjust-body { display: flex; flex-direction: column; justify-content: flex-end; }
+.wheels { display: flex; justify-content: space-around; padding: 4px 10px 0; }
+.wheel { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.disc {
+  position: relative; width: clamp(78px, 24vw, 104px); aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: crosshair;
+  background:
+    radial-gradient(circle closest-side, rgba(58, 58, 62, 1) 0%, rgba(58, 58, 62, 0.55) 55%, rgba(58, 58, 62, 0) 100%),
+    conic-gradient(from 0deg, hsl(0 75% 58%), hsl(45 80% 58%), hsl(90 60% 50%), hsl(150 60% 48%), hsl(185 70% 50%), hsl(220 75% 60%), hsl(270 65% 62%), hsl(320 70% 60%), hsl(360 75% 58%));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+.disc::before { content: ""; position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255, 255, 255, 0.5); }
+.puck { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; border: 2.5px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55); transition: transform 0.2s var(--spring); }
+.wheel.active .puck { transform: scale(1.3); }
+.w-label { font-size: 12px; font-weight: 600; color: var(--text2); }
+.wheel.changed .w-label { color: var(--accent); }
+
+/* hsl */
+.bands { display: flex; justify-content: space-between; padding: 2px 16px 4px; }
+.band { position: relative; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; transition: transform 0.25s var(--spring); }
+.band i { width: 22px; height: 22px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 0.5px rgba(255,255,255,0.3); }
+.band.on { box-shadow: 0 0 0 2px var(--c); }
+.band.touched::after { content: ""; position: absolute; bottom: -5px; width: 4px; height: 4px; border-radius: 50%; background: #fff; }
+
+/* crop */
+.crop-actions { display: flex; justify-content: center; gap: 10px; padding: 4px 12px 2px; }
+.crop-actions .gbtn { background: rgba(255, 255, 255, 0.08); font-size: 13.5px; height: 40px; padding: 0 14px; }
+
+/* sheet */
+.sheet-wrap { position: fixed; inset: 0; z-index: 50; }
+.scrim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); opacity: 0; transition: opacity 0.3s; }
+.sheet {
+  position: absolute; left: calc(var(--sal) + 8px); right: calc(var(--sar) + 8px); bottom: calc(var(--sab) + 8px);
+  max-width: 480px; margin: 0 auto; border-radius: 36px; padding: 8px 20px 22px;
+  transform: translateY(calc(100% + 40px)); transition: transform 0.42s var(--ease);
+  background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.02)), rgba(30, 30, 34, 0.82);
+  max-height: 88vh; overflow-y: auto;
+}
+.sheet-wrap.on .scrim { opacity: 1; }
+.sheet-wrap.on .sheet { transform: none; }
+.grabber { width: 38px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.3); margin: 0 auto 14px; }
+.look-sheet h3 { margin: 4px 0 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+.ls-ref { margin: 6px 0 0; color: var(--text2); font-size: 15px; }
+.ls-note { margin: 14px 0 18px; font-size: 15.5px; line-height: 1.5; color: rgba(255,255,255,0.88); }
+.ls-actions { display: flex; gap: 10px; }
+.ls-actions .btn { flex: 1; height: 46px; font-size: 15px; }
+.export h3 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+.ex-head { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+.ex-prev { width: 64px; height: 64px; object-fit: cover; border-radius: 14px; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.15); }
+.ex-dim { margin: 3px 0 0; color: var(--text2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.ex-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+.ex-group > span { font-size: 13px; font-weight: 600; color: var(--text2); padding-left: 4px; }
+.ex-go, .ex-done { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.ex-foot { text-align: center; color: var(--text3); font-size: 12px; margin: 14px 0 0; }
+
+/* toast, loading, fatal */
+#toast {
+  position: fixed; z-index: 60; left: 50%; top: calc(var(--sat) + 64px); transform: translate(-50%, -16px); opacity: 0;
+  padding: 11px 18px; border-radius: 99px; font-size: 14px; font-weight: 600; pointer-events: none; max-width: 90vw; text-align: center;
+  transition: opacity 0.25s, transform 0.35s var(--spring);
+}
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+#loading { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: rgba(0,0,0,0.4); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+#loading.on { opacity: 1; pointer-events: auto; }
+.spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(255,255,255,0.2); border-top-color: #fff; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+#fatal { position: fixed; inset: 0; z-index: 80; background: #000; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; text-align: center; }
+#fatal p { color: var(--text2); }
+
+/* ── larger screens: dock moves to the side ── */
+@media (min-width: 900px) and (min-aspect-ratio: 1/1) {
+  #home { padding-left: max(40px, calc((100vw - 1120px) / 2)); padding-right: max(40px, calc((100vw - 1120px) / 2)); }
+  .hero { aspect-ratio: 16 / 8; max-height: 62vh; }
+  .hero-copy { bottom: 30px; right: 380px; }
+  .hero-copy h2 { font-size: 44px; }
+  .hero-actions { left: auto; right: 24px; bottom: 26px; width: 340px; }
+  #editor { flex-direction: row; }
+  #stage { margin-top: calc(var(--sat) + 64px); margin-bottom: 16px; }
+  .topbar { right: 412px; }
+  .dock { width: 396px; margin: 12px 12px 12px 0; display: flex; flex-direction: column; justify-content: flex-end; }
+  #panel { flex: 1; min-height: 0; justify-content: flex-start; padding: 4px 0 6px; }
+  .looks-row, .dials { flex-wrap: wrap; overflow-y: auto; overflow-x: hidden; align-content: flex-start; row-gap: 14px; }
+  .looks-row { flex: 1; min-height: 0; padding-top: 10px; gap: 14px 10px; }
+  .look { width: 80px; }
+  .look .thumb { width: 80px; height: 100px; }
+  .dials { row-gap: 14px; justify-content: flex-start; padding-top: 10px; }
+  .look-info { order: -1; margin: 4px 16px 6px; }
+  #panel[data-tab="adjust"] .groups { order: -1; }
+  #panel[data-tab="adjust"] .adjust-body { flex-direction: column-reverse; justify-content: flex-start; }
+  .sheet { bottom: auto; top: 50%; transform: translateY(-40%) scale(0.96); opacity: 0; transition: transform 0.35s var(--ease), opacity 0.25s; }
+  .sheet-wrap.on .sheet { transform: translateY(-50%); opacity: 1; }
+}
+/* short landscape phones */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  #editor { flex-direction: row; }
+  .topbar { right: 372px; }
+  #stage { margin-top: calc(var(--sat) + 58px); }
+  .dock { width: 360px; margin: 8px calc(var(--sar) + 8px) 8px 0; overflow-y: auto; }
+  #panel { min-height: 0; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+</style>
+</head>
+<body data-view="home">
+
+<!-- HOME -->
+<main id="home" class="view">
+  <header class="home-head">
+    <div class="brand"><span class="mark"></span><h1>Chroma</h1></div>
+    <button class="gbtn round glass" id="openBtnTop" aria-label="Open photo" onclick="document.getElementById('openBtn').click()"><i data-icon="plus"></i></button>
+  </header>
+  <p class="tagline">Grade your photos like a film colorist.</p>
+
+  <section class="hero" id="heroCard">
+    <canvas id="heroCanvas"></canvas>
+    <div class="hero-shade"></div>
+    <div class="hero-copy">
+      <span class="eyebrow">Featured look</span>
+      <h2 id="heroName">&nbsp;</h2>
+      <p id="heroRef">&nbsp;</p>
+    </div>
+    <div class="hero-actions">
+      <button class="btn primary" id="openBtn"><i data-icon="photo" data-size="20"></i><span>Open Photo</span></button>
+      <button class="btn glass" id="sampleBtn"><span>Try this look</span></button>
+    </div>
+  </section>
+
+  <h3 class="sec" id="recentsHead" hidden>Recent</h3>
+  <div class="recents scroller" id="recents"></div>
+
+  <h3 class="sec">The Looks</h3>
+  <div id="shelf"></div>
+
+  <p class="foot">29 looks, built from film stocks and cinema grading.<br>Your photos are processed on this device and never uploaded.</p>
+</main>
+
+<!-- EDITOR -->
+<section id="editor" class="view" hidden>
+  <canvas id="ambient" width="48" height="48"></canvas>
+  <div class="topbar">
+    <button class="gbtn round glass" id="backBtn" aria-label="Back"><i data-icon="back"></i></button>
+    <div class="gcap glass">
+      <button id="undoBtn" aria-label="Undo" disabled><i data-icon="undo" data-size="20"></i></button>
+      <button id="redoBtn" aria-label="Redo" disabled><i data-icon="redo" data-size="20"></i></button>
+    </div>
+    <div class="tb-right">
+      <button class="gbtn round glass" id="cmpBtn" aria-label="Compare with original"><i data-icon="compare" data-size="20"></i></button>
+      <button class="gbtn accent" id="exportBtn">Export</button>
+    </div>
+  </div>
+  <div id="stage">
+    <div id="frame"><canvas id="view"></canvas><div class="cropgrid"></div></div>
+    <div id="origBadge">Original</div>
+  </div>
+  <div class="dock glass" id="dock">
+    <div id="panel"></div>
+    <nav class="tabs" id="tabs">
+      <span class="pill"></span>
+      <button data-tab="looks"><i data-icon="looks"></i><span>Looks</span></button>
+      <button data-tab="fx"><i data-icon="fx"></i><span>Effects</span></button>
+      <button data-tab="adjust"><i data-icon="adjust"></i><span>Adjust</span></button>
+      <button data-tab="crop"><i data-icon="crop"></i><span>Crop</span></button>
+    </nav>
+  </div>
+</section>
+
+<div id="sheet" class="sheet-wrap" hidden><div class="scrim"></div><div class="sheet glass"></div></div>
+<div id="toast" class="glass"></div>
+<div id="loading"><div class="spinner"></div></div>
+<div id="fatal" hidden><h2>Chroma can’t start</h2><p></p></div>
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>'use strict';
+const SAMPLE_URL = "sample.jpg";
+// ── params.js
+/* Chroma — parameter model.
+ * A look is a sparse recipe. The effective edit is:
+ *   neutral + intensity × (look − neutral) + your adjustments (deltas) ; effects can be overridden absolutely.
+ */
+
+const BANDS = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'magenta'];
+const BAND_COLORS = ['#ff453a', '#ff9f0a', '#ffd60a', '#32d74b', '#40c8e0', '#0a84ff', '#8e5cf7', '#ff4fb0'];
+
+const DEFAULTS = {
+  exposure: 0, contrast: 0, highlights: 0, shadows: 0, whites: 0, blacks: 0, fade: 0, rolloff: 0,
+  temp: 0, tint: 0, vibrance: 0, saturation: 0, density: 0, hlDesat: 0, shDesat: 0, skin: 0, mono: 0,
+  clarity: 0, sharpen: 0,
+  // effects
+  halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, fringe: 0, letterbox: 0,
+};
+
+// Ranges for clamping and for the UI.
+const RANGE = {
+  exposure: [-2, 2], contrast: [-100, 100], highlights: [-100, 100], shadows: [-100, 100], whites: [-100, 100],
+  blacks: [-100, 100], fade: [0, 100], rolloff: [0, 100], temp: [-100, 100], tint: [-100, 100],
+  vibrance: [-100, 100], saturation: [-100, 100], density: [0, 100], hlDesat: [0, 100], shDesat: [0, 100],
+  skin: [0, 100], mono: [0, 100], clarity: [-100, 100], sharpen: [0, 100],
+  halation: [0, 100], bloom: [0, 100], mist: [0, 100], streak: [0, 100], grain: [0, 100], grainSize: [0, 100],
+  vignette: [-100, 100], leak: [0, 100], fringe: [0, 100], letterbox: [0, 4],
+};
+
+const FX_KEYS = ['halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'fringe', 'letterbox'];
+const LETTERBOX = [0, 2.39, 2.0, 1.85, 1.66];
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+
+/* ---------- monotone cubic spline for curves ---------- */
+function spline(points) {
+  const p = points.slice().sort((a, b) => a[0] - b[0]);
+  const n = p.length;
+  if (n < 2) return x => x;
+  const d = [], m = new Array(n);
+  for (let i = 0; i < n - 1; i++) d.push((p[i + 1][1] - p[i][1]) / Math.max(1e-6, p[i + 1][0] - p[i][0]));
+  m[0] = d[0]; m[n - 1] = d[n - 2];
+  for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+  for (let i = 0; i < n - 1; i++) { // Fritsch–Carlson
+    if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+    if (s > 9) { const t = 3 / Math.sqrt(s); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+  }
+  return x => {
+    if (x <= p[0][0]) return p[0][1];
+    if (x >= p[n - 1][0]) return p[n - 1][1];
+    let i = 0; while (x > p[i + 1][0]) i++;
+    const h = p[i + 1][0] - p[i][0], t = (x - p[i][0]) / h, t2 = t * t, t3 = t2 * t;
+    return (2 * t3 - 3 * t2 + 1) * p[i][1] + (t3 - 2 * t2 + t) * h * m[i] + (-2 * t3 + 3 * t2) * p[i + 1][1] + (t3 - t2) * h * m[i + 1];
+  };
+}
+
+// 256×1 RGBA LUT: channel c(x) = curveC(curveM(x)), blended with identity by `amount`.
+function curveLUT(curves, amount) {
+  const out = new Uint8Array(256 * 4);
+  const id = x => x;
+  const f = k => (curves && curves[k] ? spline(curves[k]) : id);
+  const M = f('m'), R = f('r'), G = f('g'), B = f('b');
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255;
+    const m = lerp(x, M(x), amount);
+    out[i * 4] = Math.round(clamp(lerp(m, R(m), amount)) * 255);
+    out[i * 4 + 1] = Math.round(clamp(lerp(m, G(m), amount)) * 255);
+    out[i * 4 + 2] = Math.round(clamp(lerp(m, B(m), amount)) * 255);
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}
+
+/* ---------- colour helpers ---------- */
+const s2l = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+function linToOklab(r, g, b) {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+}
+function hsvRGB(h) { // fully saturated hue, h in degrees
+  const f = n => { const k = (n + h / 60) % 6; return 1 - Math.max(0, Math.min(k, 4 - k, 1)); };
+  return [f(5), f(3), f(1)];
+}
+const _abCache = new Map();
+// Unit OKLab (a,b) direction for a familiar colour-wheel hue (0 red, 30 orange, 60 yellow, 180 cyan, 240 blue…)
+function hueAB(h) {
+  h = ((Math.round(h) % 360) + 360) % 360;
+  if (_abCache.has(h)) return _abCache.get(h);
+  const [r, g, b] = hsvRGB(h).map(s2l), lab = linToOklab(r, g, b), len = Math.hypot(lab[1], lab[2]) || 1;
+  const v = [lab[1] / len, lab[2] / len];
+  _abCache.set(h, v);
+  return v;
+}
+function wheelVec(w, scale = 1) {
+  if (!w || !w.s) return [0, 0];
+  const d = hueAB(w.h), m = (w.s / 100) * 0.1 * scale;
+  return [d[0] * m, d[1] * m];
+}
+
+/* ---------- effective parameters ---------- */
+function emptyAdj() {
+  return { wheels: { sh: { h: 0, s: 0 }, mid: { h: 0, s: 0 }, hi: { h: 0, s: 0 } }, balance: 0, hsl: BANDS.map(() => [0, 0, 0]) };
+}
+
+function resolveParams(look, amountPct, adj, fx) {
+  const a = look ? amountPct / 100 : 0;
+  const P = { ...DEFAULTS };
+  if (look && look.baked) return resolveBaked(look, a, adj, fx);
+  const L = look || {};
+  for (const k in DEFAULTS) {
+    if (typeof L[k] === 'number') P[k] = DEFAULTS[k] + a * (L[k] - DEFAULTS[k]);
+  }
+  if (typeof L.letterbox === 'number') P.letterbox = a > 0.5 ? L.letterbox : 0;
+  // user deltas
+  if (adj) for (const k in adj) if (typeof adj[k] === 'number' && k in DEFAULTS && !FX_KEYS.includes(k)) P[k] += adj[k];
+  // effect overrides (absolute)
+  if (fx) for (const k of FX_KEYS) if (typeof fx[k] === 'number') P[k] = fx[k];
+  for (const k in RANGE) P[k] = clamp(P[k], RANGE[k][0], RANGE[k][1]);
+
+  // wheels (OKLab ab offsets): look × intensity + yours
+  const lw = L.wheels || {}, uw = (adj && adj.wheels) || {};
+  P.wSh = add(wheelVec(lw.sh, a), wheelVec(uw.sh));
+  P.wMid = add(wheelVec(lw.mid, a), wheelVec(uw.mid));
+  P.wHi = add(wheelVec(lw.hi, a), wheelVec(uw.hi));
+  P.wGlobal = wheelVec(lw.global, a);
+  P.balance = clamp((L.balance || 0) * a + ((adj && adj.balance) || 0), -100, 100);
+
+  // HSL bands
+  P.bandH = new Float32Array(8); P.bandS = new Float32Array(8); P.bandL = new Float32Array(8);
+  BANDS.forEach((name, i) => {
+    const l = (L.hsl && L.hsl[name]) || [0, 0, 0], u = (adj && adj.hsl && adj.hsl[i]) || [0, 0, 0];
+    P.bandH[i] = l[0] * a + u[0];
+    P.bandS[i] = clamp(l[1] * a + u[1], -100, 200);
+    P.bandL[i] = clamp(l[2] * a + u[2], -100, 100);
+  });
+  P.curves = L.curves || null;
+  P.curveAmount = a;
+  P.curveKey = look ? (look.id + ':' + a.toFixed(3)) : 'id';
+  P.mixer = L.mixer ? L.mixer.map((row, i) => row.map((v, j) => lerp(i === j ? 1 : 0, v, a))) : null;
+  return P;
+}
+const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
+const scale2 = (p, k) => [p[0] * k, p[1] * k];
+
+// "My Looks" store a fully resolved parameter set; intensity scales it the same way.
+function resolveBaked(look, a, adj, fx) {
+  const B = look.baked, P = { ...DEFAULTS };
+  for (const k in DEFAULTS) if (typeof B[k] === 'number') P[k] = DEFAULTS[k] + a * (B[k] - DEFAULTS[k]);
+  if (typeof B.letterbox === 'number') P.letterbox = a > 0.5 ? B.letterbox : 0;
+  if (adj) for (const k in adj) if (typeof adj[k] === 'number' && k in DEFAULTS && !FX_KEYS.includes(k)) P[k] += adj[k];
+  if (fx) for (const k of FX_KEYS) if (typeof fx[k] === 'number') P[k] = fx[k];
+  for (const k in RANGE) P[k] = clamp(P[k], RANGE[k][0], RANGE[k][1]);
+  const uw = (adj && adj.wheels) || {};
+  P.wSh = add(scale2(B.wSh, a), wheelVec(uw.sh));
+  P.wMid = add(scale2(B.wMid, a), wheelVec(uw.mid));
+  P.wHi = add(scale2(B.wHi, a), wheelVec(uw.hi));
+  P.wGlobal = scale2(B.wGlobal, a);
+  P.balance = clamp(B.balance * a + ((adj && adj.balance) || 0), -100, 100);
+  P.bandH = new Float32Array(8); P.bandS = new Float32Array(8); P.bandL = new Float32Array(8);
+  for (let i = 0; i < 8; i++) {
+    const u = (adj && adj.hsl && adj.hsl[i]) || [0, 0, 0];
+    P.bandH[i] = B.bandH[i] * a + u[0];
+    P.bandS[i] = clamp(B.bandS[i] * a + u[1], -100, 200);
+    P.bandL[i] = clamp(B.bandL[i] * a + u[2], -100, 100);
+  }
+  P.curves = B.curves || null;
+  P.curveAmount = a * (B.curveAmount || 0);
+  P.curveKey = look.id + ':' + P.curveAmount.toFixed(3);
+  P.mixer = B.mixer ? B.mixer.map((row, i) => row.map((v, j) => lerp(i === j ? 1 : 0, v, a))) : null;
+  return P;
+}
+function bakeLook(P) {
+  const B = {};
+  for (const k in DEFAULTS) B[k] = P[k];
+  Object.assign(B, { wSh: P.wSh, wMid: P.wMid, wHi: P.wHi, wGlobal: P.wGlobal, balance: P.balance,
+    bandH: Array.from(P.bandH), bandS: Array.from(P.bandS), bandL: Array.from(P.bandL),
+    curves: P.curves, curveAmount: P.curveAmount, mixer: P.mixer });
+  return B;
+}
+
+// White balance gains in linear light, luminance-normalised.
+function wbGains(temp, tint) {
+  const t = temp / 100, m = tint / 100;
+  let r = Math.exp(t * 0.32 + m * 0.1), g = Math.exp(-m * 0.26), b = Math.exp(-t * 0.32 + m * 0.1);
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return [r / y, g / y, b / y];
+}
+
+function isNeutral(P) {
+  for (const k in DEFAULTS) if (k !== 'grainSize' && Math.abs(P[k] - DEFAULTS[k]) > 1e-6) return false;
+  if (P.wSh[0] || P.wSh[1] || P.wMid[0] || P.wMid[1] || P.wHi[0] || P.wHi[1] || P.wGlobal[0] || P.wGlobal[1]) return false;
+  for (let i = 0; i < 8; i++) if (P.bandH[i] || P.bandS[i] || P.bandL[i]) return false;
+  return !(P.curves && P.curveAmount) && !P.mixer;
+}
+
+/* ---------- crop geometry ---------- */
+const RATIOS = [
+  { id: 'orig', label: 'Original', r: 0 }, { id: '1:1', label: 'Square', r: 1 }, { id: '4:5', label: '4:5', r: 4 / 5 },
+  { id: '3:4', label: '3:4', r: 3 / 4 }, { id: '9:16', label: '9:16', r: 9 / 16 }, { id: '16:9', label: '16:9', r: 16 / 9 },
+  { id: '2.39', label: '2.39:1', r: 2.39 },
+];
+function emptyGeo() { return { ratio: 'orig', rot: 0, flip: false, angle: 0, zoom: 1, cx: 0, cy: 0 }; }
+
+/* Returns {w, h, mat} where w×h is the output size for a source W×H, and mat (column-major mat3)
+ * maps output uv (0..1, y-up) to source uv (y-up). */
+function geometry(W, H, geo, maxLong) {
+  const g = geo || emptyGeo();
+  const rot = ((g.rot % 4) + 4) % 4;
+  const OW = rot % 2 ? H : W, OH = rot % 2 ? W : H; // oriented frame
+  const rr = (RATIOS.find(x => x.id === g.ratio) || RATIOS[0]).r || OW / OH;
+  let cw = OW, ch = OW / rr;
+  if (ch > OH) { ch = OH; cw = OH * rr; }
+  const th = (g.angle * Math.PI) / 180, c = Math.abs(Math.cos(th)), s = Math.abs(Math.sin(th));
+  // shrink so the rotated crop fits inside the frame
+  const fit = Math.min(1, OW / (cw * c + ch * s), OH / (cw * s + ch * c));
+  const z = Math.max(1, g.zoom || 1);
+  cw *= fit / z; ch *= fit / z;
+  // clamp pan so the crop's bounding box stays inside
+  const bw = cw * c + ch * s, bh = cw * s + ch * c;
+  const mx = Math.max(0, (OW - bw) / 2), my = Math.max(0, (OH - bh) / 2);
+  const cx = clamp(g.cx || 0, -1, 1) * mx, cy = clamp(g.cy || 0, -1, 1) * my;
+  // output size (natural resolution of the crop, capped)
+  let w = cw, h = ch;
+  if (maxLong && Math.max(w, h) > maxLong) { const k = maxLong / Math.max(w, h); w *= k; h *= k; }
+  w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
+  // build matrix: uv -> p=(uv-.5)*[cw,ch] -> rotate(th) -> +[cx,cy] -> undo orientation -> /[W,H] + .5
+  const cs = Math.cos(th), sn = Math.sin(th);
+  let A = [[cw * cs, -ch * sn], [cw * sn, ch * cs]]; // 2x2 rows
+  let t = [-0.5 * (cw * cs - ch * sn) + cx, -0.5 * (cw * sn + ch * cs) - cy];
+  // oriented -> source: inverse rotation by rot*90° (counter-clockwise in y-up), then flip
+  const inv = [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]][rot]; // R(-k·90) as [a,b,c,d]
+  const mul = (v) => [inv[0] * v[0] + inv[1] * v[1], inv[2] * v[0] + inv[3] * v[1]];
+  let col0 = mul([A[0][0], A[1][0]]), col1 = mul([A[0][1], A[1][1]]), tt = mul(t);
+  if (g.flip) { col0[0] = -col0[0]; col1[0] = -col1[0]; tt[0] = -tt[0]; }
+  const mat = new Float32Array([col0[0] / W, col0[1] / H, 0, col1[0] / W, col1[1] / H, 0, tt[0] / W + 0.5, tt[1] / H + 0.5, 1]);
+  return { w, h, mat, cropW: cw, cropH: ch, mx, my };
+}
+
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, RANGE, BANDS, resolveParams, curveLUT, spline, geometry, wbGains, hueAB, isNeutral, emptyAdj, emptyGeo };
+
+;
+// ── presets.js
+/* Chroma — the look library.
+ * 29 looks in 5 collections. Each one is meant to move a photo somewhere distinctly different.
+ * hsl: { band: [hue° shift, saturation %, luminance] } · wheels: { sh|mid|hi|global: { h: hue°, s: 0–100 } }
+ * curves: { m|r|g|b: [[x,y],…] } in 0–1
+ */
+
+const COLLECTIONS = [
+  { id: 'cinema', name: 'Cinema', blurb: 'Hollywood grading languages' },
+  { id: 'film', name: 'Film', blurb: 'Analog stocks, emulated' },
+  { id: 'creator', name: 'Creator', blurb: 'Signature creator styles' },
+  { id: 'mood', name: 'Mood', blurb: 'Light, season and feeling' },
+  { id: 'mono', name: 'Mono', blurb: 'Black & white, toned' },
+];
+
+const LOOKS = [
+  /* ───────────── CINEMA ───────────── */
+  {
+    id: 'blockbuster', name: 'Blockbuster', c: 'cinema',
+    ref: 'Modern action tentpoles: teal & orange',
+    note: 'Cool steel-teal shadows against warm skin and highlights. Greens and blues are pulled toward teal so the frame has two colours, while skin is held on the skin line so faces never go orange.',
+    contrast: 26, highlights: -22, shadows: 8, blacks: -12, rolloff: 35, temp: 4, saturation: -6, vibrance: 12, density: 30, skin: 75, clarity: 10,
+    wheels: { sh: { h: 192, s: 42 }, mid: { h: 198, s: 6 }, hi: { h: 34, s: 26 } }, balance: -8,
+    hsl: { green: [38, -45, -10], aqua: [-8, 15, -5], blue: [-16, 5, -12], yellow: [-12, -25, 0], orange: [0, 6, 2], red: [6, -5, 0] },
+    curves: { m: [[0, 0.02], [0.25, 0.21], [0.5, 0.5], [0.78, 0.81], [1, 0.97]] },
+    bloom: 8, grain: 10, vignette: -16,
+  },
+  {
+    id: 'desert-epic', name: 'Desert Epic', c: 'cinema',
+    ref: 'Sci‑fi desert epics: monochromatic amber haze',
+    note: 'One dominant colour. Everything collapses toward dusty amber, skies go pale and bleached, blacks lift into haze and the highlights roll off like an overexposed negative.',
+    exposure: 0.1, contrast: -8, fade: 16, rolloff: 65, highlights: -30, shadows: 6, temp: 30, tint: 2, saturation: -28, density: 28, hlDesat: 30, skin: 30,
+    wheels: { sh: { h: 28, s: 16 }, mid: { h: 34, s: 16 }, hi: { h: 40, s: 18 } },
+    hsl: { blue: [-10, -60, 18], aqua: [-25, -55, 10], green: [-40, -60, 0], yellow: [-10, -10, 0], red: [10, -10, 0], orange: [0, 0, -4] },
+    curves: { m: [[0, 0.05], [0.3, 0.3], [0.7, 0.72], [1, 0.95]] },
+    mist: 22, grain: 14, vignette: -12,
+  },
+  {
+    id: 'neo-noir', name: 'Neo Noir', c: 'cinema',
+    ref: 'Psychological thrillers: sickly yellow‑green, cold shadows',
+    note: 'A controlled, unsettling palette: highlights tinted nicotine yellow, mids slightly green, shadows dense cyan. Saturation is drained everywhere except a little warmth in skin.',
+    exposure: -0.12, contrast: 22, highlights: -24, shadows: -8, blacks: -16, temp: 6, tint: -14, saturation: -42, density: 22, shDesat: 20, skin: 40, clarity: 16,
+    wheels: { sh: { h: 178, s: 34 }, mid: { h: 75, s: 14 }, hi: { h: 58, s: 22 } },
+    hsl: { red: [5, -35, -5], blue: [-18, -55, -10], aqua: [-10, -20, 0], green: [-10, -30, -10], yellow: [-8, -10, 0] },
+    curves: { m: [[0, 0], [0.22, 0.17], [0.55, 0.55], [1, 0.95]], b: [[0, 0.04], [0.5, 0.49], [1, 0.95]] },
+    grain: 16, vignette: -28,
+  },
+  {
+    id: 'neon-nights', name: 'Neon Nights', c: 'cinema',
+    ref: 'Neo‑noir sci‑fi & Hong Kong romance: neon magenta / cyan',
+    note: 'Built for night streets and practical lights. Reds slide to magenta, blues to violet, cyan is boosted, blacks are deep and every light source blooms with a red halation fringe.',
+    contrast: 22, blacks: -20, highlights: -15, temp: -14, tint: 16, vibrance: 32, saturation: 8, density: 32, skin: 45,
+    wheels: { sh: { h: 225, s: 42 }, mid: { h: 290, s: 10 }, hi: { h: 322, s: 24 } },
+    hsl: { red: [-14, 22, 0], orange: [-10, 0, 0], yellow: [-15, -20, 0], green: [40, -10, -10], aqua: [0, 35, 0], blue: [14, 25, 0], purple: [0, 30, 5], magenta: [0, 25, 5] },
+    bloom: 30, halation: 30, grain: 14, vignette: -24,
+  },
+  {
+    id: 'pastel-symmetry', name: 'Pastel Symmetry', c: 'cinema',
+    ref: 'Storybook auteur palettes: pastel, warm, flat',
+    note: 'Low contrast and lifted, with candy-coated colour: coral reds, mustard yellows, powder blues and mint greens. Shadows lean pink, highlights cream.',
+    exposure: 0.15, contrast: -18, fade: 12, highlights: -12, shadows: 25, temp: 14, tint: 6, vibrance: 22, saturation: 4, density: 8, skin: 40,
+    wheels: { sh: { h: 340, s: 14 }, hi: { h: 48, s: 18 } },
+    hsl: { red: [10, -10, 15], orange: [0, -10, 10], yellow: [-6, 4, 12], green: [-18, -35, 12], aqua: [-10, -20, 12], blue: [-16, -30, 18], magenta: [0, -10, 15], purple: [0, -20, 10] },
+    curves: { m: [[0, 0.06], [0.5, 0.53], [1, 0.97]] },
+  },
+  {
+    id: 'bleach-bypass', name: 'Bleach Bypass', c: 'cinema',
+    ref: 'War films: silver retained in the print',
+    note: 'The lab trick of skipping the bleach step, leaving silver in the image. Harsh contrast, muted colour, metallic highlights and gritty texture.',
+    contrast: 48, highlights: -15, shadows: -6, blacks: -20, saturation: -55, hlDesat: 35, clarity: 32, sharpen: 18,
+    wheels: { sh: { h: 200, s: 10 }, hi: { h: 45, s: 4 } },
+    hsl: { orange: [0, 10, 0], red: [0, 5, -5] },
+    grain: 22, grainSize: 40, vignette: -22,
+  },
+  {
+    id: 'miami-blue', name: 'Miami Blue', c: 'cinema',
+    ref: 'Lyrical indie dramas: saturated cyan with rich skin',
+    note: 'Deep, saturated cyan-teal in the shadows and environment, with rich, glowing brown skin. Greens are pushed into teal for a humid coastal feel.',
+    contrast: 16, temp: -10, vibrance: 26, density: 30, skin: 65,
+    wheels: { sh: { h: 196, s: 46 }, mid: { h: 190, s: 6 }, hi: { h: 330, s: 10 } },
+    hsl: { orange: [-6, 10, -6], red: [-6, 8, 0], aqua: [0, 30, -5], blue: [-20, 20, -8], green: [45, -20, -5], yellow: [-10, -20, 0], purple: [-10, 10, 0] },
+    grain: 10, vignette: -18,
+  },
+  {
+    id: 'day-for-night', name: 'Day for Night', c: 'cinema',
+    ref: 'Classic Hollywood technique: shoot day, show night',
+    note: 'Turns a daylight shot into moonlight. Underexposed, cold blue, desaturated, with the sky pulled down so it reads as night. Works best on backlit or side-lit scenes.',
+    exposure: -0.85, contrast: 18, highlights: -40, temp: -55, tint: 4, saturation: -55, hlDesat: 30,
+    wheels: { sh: { h: 222, s: 36 }, hi: { h: 210, s: 20 } },
+    hsl: { blue: [0, -20, -40], aqua: [0, -20, -25] },
+    curves: { m: [[0, 0], [0.5, 0.42], [1, 0.8]] },
+    grain: 16, vignette: -42,
+  },
+
+  /* ───────────── FILM ───────────── */
+  {
+    id: 'portrait-400', name: 'Portrait 400', c: 'film',
+    ref: 'Kodak Portra 400‑style colour negative',
+    note: 'The wedding and portrait classic: soft contrast, a long forgiving highlight shoulder, peachy-warm skin and muted, slightly olive greens.',
+    exposure: 0.2, contrast: -12, fade: 7, rolloff: 55, highlights: -20, shadows: 10, temp: 8, tint: 2, saturation: -10, vibrance: 5, density: 12, skin: 55,
+    wheels: { sh: { h: 200, s: 8 }, hi: { h: 45, s: 12 } },
+    hsl: { orange: [3, -8, 8], red: [8, -15, 0], yellow: [-12, -20, 0], green: [-15, -30, -5], blue: [-5, -20, 0], aqua: [-5, -15, 0] },
+    curves: { m: [[0, 0.04], [0.25, 0.25], [0.75, 0.76], [1, 0.97]] },
+    grain: 22, grainSize: 40, halation: 6,
+  },
+  {
+    id: 'pro-mint', name: 'Pro Mint', c: 'film',
+    ref: 'Fuji Pro 400H‑style, overexposed',
+    note: 'Airy and pastel with cool mint greens, soft cyan shadows and pale pink skin. The look of film rated a stop over.',
+    exposure: 0.3, contrast: -16, fade: 12, highlights: -25, shadows: 15, temp: -8, tint: -6, saturation: -15, skin: 50,
+    wheels: { sh: { h: 175, s: 16 }, mid: { h: 170, s: 6 }, hi: { h: 150, s: 6 } },
+    hsl: { green: [25, -15, 10], yellow: [15, -30, 0], aqua: [0, -10, 5], blue: [-10, -25, 10], orange: [0, -10, 6], red: [8, -15, 0] },
+    curves: { m: [[0, 0.06], [0.5, 0.55], [1, 0.98]] },
+    grain: 18,
+  },
+  {
+    id: 'tungsten-800', name: 'Tungsten 800', c: 'film',
+    ref: 'CineStill 800T‑style tungsten cine film',
+    note: 'Tungsten-balanced motion picture film without its anti-halation layer: cool teal cast, warm practical lights, and a signature red glow around every bright light.',
+    exposure: 0.1, contrast: 12, blacks: -10, temp: -42, tint: -4, vibrance: 10, density: 15,
+    wheels: { sh: { h: 200, s: 30 }, hi: { h: 180, s: 10 } },
+    hsl: { red: [-5, 15, 0], orange: [-10, 10, 0], yellow: [-10, 0, 0], aqua: [0, 20, 0], blue: [0, 15, 0] },
+    halation: 70, bloom: 15, grain: 34, grainSize: 45, vignette: -10,
+  },
+  {
+    id: 'gold-200', name: 'Gold 200', c: 'film',
+    ref: 'Kodak Gold‑style consumer film',
+    note: 'Golden, nostalgic warmth. Saturated yellows, cosy skin and a slightly cyan sky, the look of holiday snapshots in good light.',
+    exposure: 0.15, contrast: 10, temp: 24, tint: 3, vibrance: 15, saturation: 5, density: 15, skin: 30,
+    wheels: { sh: { h: 20, s: 6 }, mid: { h: 40, s: 10 }, hi: { h: 45, s: 24 } },
+    hsl: { yellow: [0, 15, 5], green: [-15, -15, 0], blue: [-8, -10, 0], red: [0, 10, 0] },
+    curves: { m: [[0, 0.03], [0.5, 0.52], [1, 0.98]] },
+    grain: 25, halation: 10, vignette: -12,
+  },
+  {
+    id: 'slide-e100', name: 'Slide E100', c: 'film',
+    ref: 'Ektachrome‑style colour reversal',
+    note: 'Clean, punchy slide film. Deep blue skies, crisp contrast, true-to-life but vivid colour and inky blacks.',
+    contrast: 30, blacks: -15, highlights: -10, temp: -5, vibrance: 25, saturation: 10, density: 26, skin: 50, clarity: 10,
+    wheels: { sh: { h: 220, s: 12 } },
+    hsl: { blue: [5, 25, -12], aqua: [0, 15, 0], green: [8, 5, 0], red: [0, 10, 0], orange: [0, -5, 0] },
+    grain: 12, vignette: -10,
+  },
+  {
+    id: 'print-2383', name: 'Print 2383', c: 'film',
+    ref: 'Kodak 2383‑style cinema print stock',
+    note: 'The finishing look of theatrical film prints: rich blacks, dense saturated colour, cool shadows and warm, neutral-ish highlights. Greens shift cyan and yellows lean orange.',
+    contrast: 28, highlights: -15, rolloff: 55, blacks: -10, temp: 3, saturation: -10, density: 45, skin: 50,
+    wheels: { sh: { h: 195, s: 26 }, mid: { h: 30, s: 4 }, hi: { h: 40, s: 15 } },
+    hsl: { green: [20, -30, -5], blue: [-12, -10, -5], yellow: [-12, -20, 0], red: [0, -5, 0], orange: [0, 0, -5] },
+    grain: 12, halation: 15, bloom: 5, vignette: -15,
+  },
+  {
+    id: 'chrome-classic', name: 'Chrome Classic', c: 'film',
+    ref: 'Fujifilm Classic Chrome‑style documentary rendering',
+    note: 'Muted and serious. Hard, dense shadows, subdued colour, cyan-leaning dense skies. Made for street and documentary work.',
+    contrast: 18, highlights: -20, shadows: -15, blacks: 4, saturation: -30, density: 20, skin: 30,
+    wheels: { sh: { h: 190, s: 10 }, hi: { h: 45, s: 8 } },
+    hsl: { blue: [-8, -10, -15], aqua: [0, 5, 0], red: [0, -20, -5], yellow: [0, -30, 0], green: [-10, -40, -10], orange: [0, -10, 0] },
+    curves: { m: [[0, 0.02], [0.3, 0.24], [0.7, 0.72], [1, 0.97]] },
+    grain: 12, vignette: -10,
+  },
+
+  /* ───────────── CREATOR ───────────── */
+  {
+    id: 'karachi-film', name: 'Karachi Film', c: 'creator',
+    ref: 'Cinematic South Asian vlogs, in the spirit of creators like Irfan Junejo',
+    note: 'Warm, honest and filmic. Golden skin, dusty khaki greens, muted skies, gentle teal in the shadows and a soft roll-off. Feels like a story, not an Instagram filter. Try it with the 2.39 letterbox.',
+    exposure: 0.05, contrast: 10, highlights: -30, shadows: 6, rolloff: 50, fade: 9, temp: 12, saturation: -20, vibrance: 6, density: 30, skin: 65,
+    wheels: { sh: { h: 186, s: 24 }, mid: { h: 30, s: 5 }, hi: { h: 38, s: 20 } },
+    hsl: { green: [-25, -45, -5], yellow: [-10, -25, 0], blue: [-10, -30, -10], aqua: [0, -20, 0], orange: [-2, 2, 3], red: [8, -15, 0] },
+    curves: { m: [[0, 0.03], [0.25, 0.23], [0.75, 0.77], [1, 0.97]] },
+    grain: 15, halation: 10, mist: 10, vignette: -18,
+  },
+  {
+    id: 'moody-explorer', name: 'Moody Explorer', c: 'creator',
+    ref: 'Adventure & outdoor creators: dark, moody, earthy',
+    note: 'Dramatic and earthy. Dark olive greens, deep teal skies, crushed highlights and a matte toe. Built for mountains, forests, coffee and overcast days.',
+    exposure: -0.2, contrast: 16, highlights: -42, shadows: 15, fade: 14, blacks: -5, temp: 5, saturation: -30, density: 30, skin: 50, clarity: 22,
+    wheels: { sh: { h: 195, s: 28 }, hi: { h: 35, s: 15 } },
+    hsl: { green: [-30, -60, -20], yellow: [-20, -40, -10], blue: [-15, -40, -20], aqua: [-5, -20, 0], orange: [0, 5, 0] },
+    grain: 10, vignette: -26,
+  },
+  {
+    id: 'clean-airy', name: 'Clean Airy', c: 'creator',
+    ref: 'Lifestyle & wedding Instagram: bright and airy',
+    note: 'Bright, soft and creamy. Shadows opened up, highlights protected, skin luminous and clean, greens and blues softened so nothing competes with the subject.',
+    exposure: 0.45, contrast: -15, highlights: -35, shadows: 35, whites: 10, fade: 6, temp: 6, tint: 2, vibrance: 10, saturation: -5, skin: 60, clarity: -10,
+    wheels: { sh: { h: 200, s: 5 }, hi: { h: 40, s: 6 } },
+    hsl: { orange: [0, -12, 12], red: [0, -15, 5], yellow: [0, -25, 0], green: [-10, -35, 15], blue: [-10, -25, 15], aqua: [0, -20, 10] },
+    curves: { m: [[0, 0.03], [0.5, 0.52], [1, 1]] },
+  },
+  {
+    id: 'paradise', name: 'Paradise', c: 'creator',
+    ref: 'High-energy travel films: saturated and punchy',
+    note: 'Turquoise water, deep blue skies, sun-kissed skin and lots of punch. For beaches, cities at golden hour and anything with the word "travel" in it.',
+    contrast: 26, highlights: -30, shadows: 20, temp: 8, vibrance: 35, saturation: 10, density: 30, skin: 50, clarity: 20,
+    wheels: { sh: { h: 200, s: 20 }, hi: { h: 40, s: 12 } },
+    hsl: { aqua: [-5, 40, -5], blue: [-15, 20, -15], green: [10, 10, 0], yellow: [-10, -10, 0], orange: [0, 10, 0] },
+    bloom: 10, vignette: -15,
+  },
+  {
+    id: 'fairy-lights', name: 'Fairy Lights', c: 'creator',
+    ref: 'Night portrait creators: lavender bokeh and glow',
+    note: 'Dreamy night portraits. Lights bloom into soft lavender and teal orbs, skin stays warm and bright, shadows go violet.',
+    exposure: 0.15, contrast: -5, shadows: 20, highlights: -20, temp: -20, tint: 22, vibrance: 20, skin: 60,
+    wheels: { sh: { h: 258, s: 42 }, mid: { h: 280, s: 10 }, hi: { h: 320, s: 16 } },
+    hsl: { blue: [20, 20, 0], aqua: [25, -10, 0], purple: [0, 30, 10], magenta: [0, 20, 0], yellow: [-20, -30, 0], green: [30, -40, 0], orange: [0, -5, 10] },
+    bloom: 40, mist: 25, halation: 15, grain: 8,
+  },
+
+  /* ───────────── MOOD ───────────── */
+  {
+    id: 'golden-hour', name: 'Golden Hour', c: 'mood',
+    ref: 'The last hour of sun, amplified',
+    note: 'Pours honey-gold light over the frame. Greens turn golden, skies soften, highlights glow and spill.',
+    exposure: 0.1, contrast: 10, highlights: -25, rolloff: 50, temp: 35, tint: 5, vibrance: 20, density: 15, skin: 30,
+    wheels: { sh: { h: 15, s: 8 }, mid: { h: 30, s: 12 }, hi: { h: 38, s: 30 } },
+    hsl: { orange: [0, 10, 0], yellow: [-10, 5, 0], red: [0, 10, 0], green: [-25, -20, 0], blue: [-10, -30, 0] },
+    bloom: 25, mist: 15, halation: 15, vignette: -15,
+  },
+  {
+    id: 'nordic-fog', name: 'Nordic Fog', c: 'mood',
+    ref: 'Scandinavian winter light',
+    note: 'Cold, quiet and minimal. Low contrast, foggy blacks, blue-grey palette with almost no colour left except a hint of skin.',
+    exposure: 0.25, contrast: -25, fade: 24, highlights: -10, temp: -20, tint: -3, saturation: -45, density: 10, skin: 35,
+    wheels: { sh: { h: 210, s: 15 }, hi: { h: 200, s: 8 } },
+    hsl: { green: [15, -50, 0], blue: [0, -20, 10], orange: [0, -20, 0] },
+    curves: { m: [[0, 0.04], [0.5, 0.5], [1, 0.94]] },
+    mist: 20, grain: 15, vignette: -6,
+  },
+  {
+    id: 'monsoon', name: 'Monsoon', c: 'mood',
+    ref: 'Rain‑soaked South Asian streets',
+    note: 'Wet, lush and heavy. Emerald greens, grey-teal skies, yellows pulled into green and a damp diffusion over the highlights.',
+    exposure: -0.1, contrast: 10, highlights: -25, shadows: 10, temp: -12, tint: -8, saturation: -15, vibrance: 10, density: 25, skin: 60, clarity: 15,
+    wheels: { sh: { h: 180, s: 26 }, mid: { h: 160, s: 8 }, hi: { h: 60, s: 6 } },
+    hsl: { green: [10, -5, -15], yellow: [25, -20, 0], aqua: [0, 15, -10], blue: [-15, -20, -10], orange: [0, -5, 0] },
+    mist: 10, grain: 10, vignette: -20,
+  },
+  {
+    id: 'autumn-ember', name: 'Autumn Ember', c: 'mood',
+    ref: 'Peak autumn, any season',
+    note: 'Turns foliage to ochre, rust and amber. Blues are drained so the warm palette owns the frame.',
+    contrast: 15, temp: 18, vibrance: 15, density: 30, skin: 40,
+    wheels: { sh: { h: 10, s: 10 }, hi: { h: 35, s: 15 } },
+    hsl: { green: [-45, -10, -10], yellow: [-15, 20, 0], orange: [0, 20, -5], red: [5, 15, 0], blue: [-10, -40, 0], aqua: [0, -40, 0] },
+    grain: 15, vignette: -20,
+  },
+  {
+    id: 'faded-memory', name: 'Faded Memory', c: 'mood',
+    ref: '90s point‑and‑shoot prints found in a drawer',
+    note: 'Washed-out, warm-magenta prints with lifted blue blacks, heavy grain, a light leak bleeding in from the edge and soft lens fringing.',
+    exposure: 0.2, contrast: -20, fade: 28, highlights: -10, temp: 12, tint: 10, saturation: -15,
+    wheels: { sh: { h: 330, s: 15 }, hi: { h: 50, s: 20 } },
+    hsl: { green: [-15, -25, 5], blue: [10, -25, 0], red: [10, 0, 0], yellow: [0, -20, 0] },
+    curves: { b: [[0, 0.1], [0.5, 0.5], [1, 0.93]], r: [[0, 0.02], [0.5, 0.52], [1, 1]] },
+    grain: 40, grainSize: 60, leak: 24, vignette: -20, fringe: 15, halation: 10,
+  },
+  {
+    id: 'crimson-ir', name: 'Crimson IR', c: 'mood',
+    ref: 'Colour infrared film (Aerochrome‑style)',
+    note: 'Surreal false colour: foliage turns crimson and pink, skies stay deep blue. Spectacular on landscapes with lots of green.',
+    contrast: 18, vibrance: 15, density: 15, skin: 20,
+    hsl: { green: [-125, 40, 10], yellow: [-80, 30, 5], aqua: [10, 10, -5], blue: [0, 15, -10] },
+    bloom: 10, grain: 15, vignette: -15,
+  },
+
+  /* ───────────── MONO ───────────── */
+  {
+    id: 'silver-gelatin', name: 'Silver Gelatin', c: 'mono',
+    ref: 'Kodak Tri‑X‑style pushed B&W',
+    note: 'Punchy black and white with a red-filter response (darker skies, brighter skin), deep blacks and bold grain.',
+    mono: 100, contrast: 35, blacks: -15, highlights: -10, clarity: 25,
+    hsl: { red: [0, 0, 20], orange: [0, 0, 18], yellow: [0, 0, 10], blue: [0, 0, -40], aqua: [0, 0, -25], green: [0, 0, -5] },
+    grain: 40, grainSize: 45, vignette: -20,
+  },
+  {
+    id: 'soft-noir', name: 'Soft Noir', c: 'mono',
+    ref: 'Classic Hollywood portrait B&W',
+    note: 'Silvery and gentle. Lifted blacks, protected highlights, a diffusion filter glow. Flattering on faces.',
+    mono: 100, contrast: -5, fade: 18, highlights: -30, shadows: 20,
+    hsl: { orange: [0, 0, 12], red: [0, 0, 8] },
+    wheels: { global: { h: 210, s: 3 } },
+    mist: 25, grain: 20, vignette: -14,
+  },
+  {
+    id: 'selenium', name: 'Selenium', c: 'mono',
+    ref: 'Split‑toned darkroom fibre print',
+    note: 'Black and white with cool aubergine shadows and warm paper highlights, like a toned darkroom print.',
+    mono: 100, contrast: 20, blacks: -8,
+    hsl: { orange: [0, 0, 10], blue: [0, 0, -20] },
+    wheels: { sh: { h: 265, s: 16 }, hi: { h: 40, s: 18 } },
+    grain: 20, vignette: -15,
+  },
+];
+
+// Signature effects in the Effects tab
+const EFFECTS = [
+  { key: 'halation', label: 'Halation', icon: 'halation', tip: 'Red film glow around lights' },
+  { key: 'bloom', label: 'Bloom', icon: 'bloom', tip: 'Soft light spill from highlights' },
+  { key: 'mist', label: 'Mist', icon: 'mist', tip: 'Black Pro‑Mist diffusion' },
+  { key: 'streak', label: 'Streak', icon: 'streak', tip: 'Anamorphic blue flare' },
+  { key: 'grain', label: 'Grain', icon: 'grain', tip: 'Film grain' },
+  { key: 'grainSize', label: 'Grain Size', icon: 'grainSize', tip: 'Fine 35mm to chunky 16mm' },
+  { key: 'vignette', label: 'Vignette', icon: 'vignette', tip: 'Darken or lighten the edges' },
+  { key: 'leak', label: 'Light Leak', icon: 'leak', tip: 'Warm light bleeding in' },
+  { key: 'fringe', label: 'Fringe', icon: 'fringe', tip: 'Lens chromatic aberration' },
+  { key: 'letterbox', label: 'Letterbox', icon: 'letterbox', tip: 'Cinema aspect bars', choices: ['Off', '2.39', '2.00', '1.85', '1.66'] },
+];
+
+const ADJUST_GROUPS = [
+  { id: 'light', name: 'Light', tools: [
+    ['exposure', 'Exposure', 'exposure'], ['contrast', 'Contrast', 'contrast'], ['highlights', 'Highlights', 'highlights'],
+    ['shadows', 'Shadows', 'shadows'], ['whites', 'Whites', 'whites'], ['blacks', 'Blacks', 'blacks'],
+    ['fade', 'Fade', 'fade'], ['rolloff', 'Roll‑off', 'rolloff']] },
+  { id: 'color', name: 'Color', tools: [
+    ['temp', 'Warmth', 'temp'], ['tint', 'Tint', 'tint'], ['vibrance', 'Vibrance', 'vibrance'], ['saturation', 'Saturation', 'saturation'],
+    ['density', 'Density', 'density'], ['skin', 'Skin Protect', 'skin'], ['mono', 'B&W', 'mono']] },
+  { id: 'grade', name: 'Grade' },
+  { id: 'hsl', name: 'HSL' },
+  { id: 'detail', name: 'Detail', tools: [['clarity', 'Clarity', 'clarity'], ['sharpen', 'Sharpen', 'sharpen'], ['hlDesat', 'Highlight Chroma', 'hlDesat'], ['shDesat', 'Shadow Chroma', 'shDesat']] },
+];
+
+;
+// ── shaders.js
+/* Chroma — GLSL programs (WebGL 2).
+ * Pipeline: [down → blur] clarity map · grade · [extract → blur ×2 · streak] glow maps · finish
+ */
+
+const GLSL_VERT = `#version 300 es
+out vec2 v_uv;
+void main(){
+  vec2 p = vec2(float((gl_VertexID<<1)&2), float(gl_VertexID&2));
+  v_uv = p;
+  gl_Position = vec4(p*2.0-1.0, 0.0, 1.0);
+}`;
+
+const GLSL_COMMON = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+out vec4 o;
+float s2l(float v){ return v <= 0.04045 ? v/12.92 : pow((v+0.055)/1.055, 2.4); }
+float l2s(float v){ return v <= 0.0031308 ? v*12.92 : 1.055*pow(v, 1.0/2.4) - 0.055; }
+vec3 s2l(vec3 c){ return vec3(s2l(c.r), s2l(c.g), s2l(c.b)); }
+vec3 l2s(vec3 c){ c = max(c, 0.0); return vec3(l2s(c.r), l2s(c.g), l2s(c.b)); }
+float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+`;
+
+const GLSL_KNEE = `
+vec3 knee(vec3 c){ float y = luma(c); float k = smoothstep(0.5, 1.0, y); return s2l(c) * k * k; }
+`;
+
+// Downsample source (through crop geometry) to a small perceptual-luma map for clarity.
+const GLSL_DOWN = GLSL_COMMON + `
+uniform sampler2D u_src; uniform mat3 u_geo; uniform vec2 u_step;
+void main(){
+  vec3 acc = vec3(0.0);
+  for(int i=0;i<4;i++){
+    vec2 off = vec2(i==0||i==2 ? -1.0 : 1.0, i<2 ? -1.0 : 1.0) * u_step * 0.5;
+    acc += texture(u_src, (u_geo * vec3(v_uv + off, 1.0)).xy).rgb;
+  }
+  float y = luma(s2l(acc*0.25));
+  o = vec4(vec3(pow(y, 1.0/2.2)), 1.0);
+}`;
+
+const GLSL_BLUR = GLSL_COMMON + `
+uniform sampler2D u_tex; uniform vec2 u_dir;
+void main(){
+  float w[5] = float[5](0.2270270, 0.1945946, 0.1216216, 0.0540540, 0.0162162);
+  vec4 c = texture(u_tex, v_uv) * w[0];
+  for(int i=1;i<5;i++){
+    c += texture(u_tex, v_uv + u_dir*float(i)) * w[i];
+    c += texture(u_tex, v_uv - u_dir*float(i)) * w[i];
+  }
+  o = c;
+}`;
+
+// Wide horizontal-only blur for anamorphic streaks (13 taps, falloff tail).
+const GLSL_STREAK = GLSL_COMMON + `
+uniform sampler2D u_tex; uniform vec2 u_dir;
+void main(){
+  vec4 c = texture(u_tex, v_uv);
+  float tw = 1.0;
+  for(int i=1;i<13;i++){
+    float w = exp(-float(i)*0.28);
+    c += (texture(u_tex, v_uv + u_dir*float(i)) + texture(u_tex, v_uv - u_dir*float(i))) * w;
+    tw += 2.0*w;
+  }
+  o = c / tw;
+}`;
+
+// Highlight extraction (linear light, soft knee).
+const GLSL_EXTRACT = GLSL_COMMON + GLSL_KNEE + `
+uniform sampler2D u_tex; uniform vec2 u_step;
+void main(){
+  vec3 acc = vec3(0.0);
+  for(int i=0;i<4;i++){
+    vec2 off = vec2(i==0||i==2 ? -1.0 : 1.0, i<2 ? -1.0 : 1.0) * u_step * 0.5;
+    vec3 c = texture(u_tex, v_uv + off).rgb;
+    acc += knee(c);
+  }
+  acc *= 0.25;
+  o = vec4(acc, luma(acc));
+}`;
+
+const GLSL_GRADE = GLSL_COMMON + `
+uniform sampler2D u_src;
+uniform sampler2D u_clar;
+uniform sampler2D u_curve;
+uniform mat3 u_geo;
+uniform vec2 u_outSize;
+uniform vec3 u_wb;
+uniform float u_exposure;
+uniform mat3 u_mixer;
+uniform float u_clarity, u_sharpen, u_rolloff;
+uniform vec4 u_tone;      // highlights, shadows, whites, blacks (−1..1)
+uniform float u_contrast; // exponent
+uniform float u_fade;
+uniform float u_vib, u_sat, u_density, u_hlDesat, u_shDesat, u_mono, u_skin;
+uniform vec2 u_wSh, u_wMid, u_wHi, u_wGlobal;
+uniform float u_balance;
+uniform float u_bandH[8];
+uniform float u_bandS[8];
+uniform float u_bandL[8];
+uniform float u_neutral;
+
+const float PI = 3.14159265;
+float cbrt(float x){ return sign(x)*pow(abs(x), 1.0/3.0); }
+vec3 lin2lab(vec3 c){
+  float l = cbrt(0.4122214708*c.r + 0.5363325363*c.g + 0.0514459929*c.b);
+  float m = cbrt(0.2119034982*c.r + 0.6806995451*c.g + 0.1073969566*c.b);
+  float s = cbrt(0.0883024619*c.r + 0.2817188376*c.g + 0.6299787005*c.b);
+  return vec3(0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
+              1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
+              0.0259040371*l + 0.7827717662*m - 0.8086757660*s);
+}
+vec3 lab2lin(vec3 c){
+  float l = c.x + 0.3963377774*c.y + 0.2158037573*c.z;
+  float m = c.x - 0.1055613458*c.y - 0.0638541728*c.z;
+  float s = c.x - 0.0894841775*c.y - 1.2914855480*c.z;
+  l = l*l*l; m = m*m*m; s = s*s*s;
+  return vec3( 4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
+              -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
+              -0.0041960863*l - 0.7034186147*m + 1.7076147010*s);
+}
+bool inGamut(vec3 c){ return all(greaterThanEqual(c, vec3(-0.0005))) && all(lessThanEqual(c, vec3(1.0005))); }
+vec3 gamutMap(vec3 lab){
+  lab.x = clamp(lab.x, 0.0, 1.0);
+  vec3 c = lab2lin(lab);
+  if(inGamut(c)) return clamp(c, 0.0, 1.0);
+  float lo = 0.0, hi = 1.0;
+  for(int i=0;i<8;i++){
+    float m = 0.5*(lo+hi);
+    if(inGamut(lab2lin(vec3(lab.x, lab.yz*m)))) lo = m; else hi = m;
+  }
+  return clamp(lab2lin(vec3(lab.x, lab.yz*lo)), 0.0, 1.0);
+}
+vec3 sCurve(vec3 v, float k){
+  vec3 lo = 0.45*pow(max(v,0.0)/0.45, vec3(k));
+  vec3 hi = 1.0 - 0.55*pow(max(1.0-v,0.0)/0.55, vec3(k));
+  return mix(lo, hi, step(0.45, v));
+}
+float shoulder(float x, float knee){
+  if(x <= knee) return x;
+  float r = 1.0 - knee;
+  return knee + r*(1.0 - exp(-(x-knee)/r));
+}
+float skinMask(float L, float C, float h){
+  float dh = abs(mod(h - 58.0 + 540.0, 360.0) - 180.0);
+  return (1.0 - smoothstep(14.0, 32.0, dh)) * smoothstep(0.018, 0.045, C) * (1.0 - smoothstep(0.17, 0.26, C))
+       * smoothstep(0.2, 0.38, L) * (1.0 - smoothstep(0.9, 0.98, L));
+}
+
+void main(){
+  vec2 suv = (u_geo * vec3(v_uv, 1.0)).xy;
+  vec3 v = texture(u_src, suv).rgb;
+  if(u_neutral > 0.5){ o = vec4(v, 1.0); return; }
+
+  // ---- sharpen (luma, at output-pixel scale)
+  if(u_sharpen > 0.0){
+    vec2 dx = (u_geo * vec3(1.0/u_outSize.x, 0.0, 0.0)).xy;
+    vec2 dy = (u_geo * vec3(0.0, 1.0/u_outSize.y, 0.0)).xy;
+    vec3 n = texture(u_src, suv+dx).rgb + texture(u_src, suv-dx).rgb + texture(u_src, suv+dy).rgb + texture(u_src, suv-dy).rgb;
+    float d = luma(v) - luma(n*0.25);
+    v += clamp(d * u_sharpen * 2.2, -0.12, 0.12);
+  }
+
+  // ---- linear light: white balance, exposure, mixer
+  vec3 lin = s2l(clamp(v, 0.0, 1.0)) * u_wb * exp2(u_exposure);
+  lin = max(u_mixer * lin, 0.0);
+
+  // ---- clarity (local contrast in log space, midtone-weighted)
+  if(u_clarity != 0.0){
+    float Y = luma(lin);
+    float Ym = pow(texture(u_clar, v_uv).r, 2.2) * exp2(u_exposure);
+    float d = log2(Y + 0.004) - log2(Ym + 0.004);
+    float mid = smoothstep(0.0, 0.12, Y) * (1.0 - smoothstep(0.55, 1.2, Y));
+    lin *= exp2(clamp(d, -2.5, 2.5) * u_clarity * 0.42 * mid);
+  }
+
+  // ---- highlight roll-off (filmic shoulder)
+  if(u_rolloff > 0.0){
+    float knee = 1.0 - 0.62*u_rolloff;
+    lin = vec3(shoulder(lin.r, knee), shoulder(lin.g, knee), shoulder(lin.b, knee));
+  }
+
+  // ---- tone (display-referred)
+  v = l2s(min(lin, vec3(1.0)));
+  float Lv = clamp(luma(v), 0.0, 1.0);
+  float d = u_tone.x * 1.35 * Lv*Lv*Lv * (1.0 - Lv) * 1.7
+          + u_tone.y * 1.30 * Lv * pow(1.0 - Lv, 3.0) * 1.6
+          + u_tone.z * 0.30 * smoothstep(0.35, 1.0, Lv);
+  v *= (Lv + d) / max(Lv, 1e-4);
+  v += u_tone.w * 0.11 * (1.0 - smoothstep(0.0, 0.55, Lv));
+  v = clamp(v, 0.0, 1.0);
+  v = sCurve(v, u_contrast);
+
+  // ---- curves
+  v = vec3(texture(u_curve, vec2(v.r*0.99609375 + 0.001953125, 0.5)).r,
+           texture(u_curve, vec2(v.g*0.99609375 + 0.001953125, 0.5)).g,
+           texture(u_curve, vec2(v.b*0.99609375 + 0.001953125, 0.5)).b);
+
+  // ---- fade / matte
+  v = u_fade*0.15 + v*(1.0 - u_fade*0.19);
+
+  // ---- perceptual colour (OKLCh)
+  vec3 lab = lin2lab(s2l(v));
+  float L = lab.x, C = length(lab.yz), h = degrees(atan(lab.z, lab.y));
+  if(h < 0.0) h += 360.0;
+  float skin = skinMask(L, C, h) * u_skin;
+  float hSkin = h + clamp(mod(58.0 - h + 540.0, 360.0) - 180.0, -20.0, 20.0) * 0.45; // unified skin hue
+  float CSkin = C;
+
+  // HSL bands
+  float centers[8] = float[8](25.0, 60.0, 105.0, 145.0, 195.0, 255.0, 295.0, 335.0);
+  float bh = 0.0, bs = 0.0, bl = 0.0;
+  for(int i=0;i<8;i++){
+    float c0 = centers[i], cp = centers[(i+7)%8], cn = centers[(i+1)%8];
+    float dp = mod(c0 - cp + 360.0, 360.0), dn = mod(cn - c0 + 360.0, 360.0);
+    float dh = mod(h - c0 + 540.0, 360.0) - 180.0;
+    float w = dh < 0.0 ? 1.0 - smoothstep(0.0, 1.0, -dh/dp) : 1.0 - smoothstep(0.0, 1.0, dh/dn);
+    bh += w*u_bandH[i]; bs += w*u_bandS[i]; bl += w*u_bandL[i];
+  }
+  float wc = smoothstep(0.012, 0.07, C);
+  L += bl * 0.0022 * wc * clamp(C/0.1, 0.0, 1.0);
+  h += bh * wc;
+  C *= max(0.0, 1.0 + bs*0.01*wc);
+
+  // vibrance / saturation
+  float vib = u_vib * (1.0 - smoothstep(0.0, 0.18, C)) * (1.0 - 0.6*skin/max(u_skin,1e-3));
+  C *= max(0.0, (1.0 + vib) * (1.0 + u_sat));
+  CSkin *= max(0.0, (1.0 + u_vib*0.35) * (1.0 + u_sat*0.6));
+
+  // film chroma behaviour: density (subtractive), highlight/shadow desaturation
+  float chromaFall = 1.0 - u_hlDesat*smoothstep(0.62, 1.0, L) - u_shDesat*(1.0 - smoothstep(0.05, 0.42, L));
+  C *= max(chromaFall, 0.0);
+  L -= u_density * C * 0.55;
+  C *= 1.0 + u_density*0.12;
+  CSkin *= max(chromaFall, 0.0);
+
+  // mono (band luminance acts like a colour filter)
+  C *= 1.0 - u_mono;
+  CSkin *= 1.0 - u_mono;
+
+  float hr = radians(h);
+  vec2 ab = C * vec2(cos(hr), sin(hr));
+
+  // colour wheels (cubic Bernstein masks, balance shifts the split)
+  float t = clamp(L + u_balance*0.18, 0.0, 1.0), it = 1.0 - t;
+  float mS = it*it*it, mH = t*t*t, mM = 1.0 - mS - mH;
+  vec2 tintAB = u_wSh * mS * mix(0.45, 1.0, smoothstep(0.0, 0.22, L)) + u_wMid * mM + u_wHi * mH + u_wGlobal;
+  ab += tintAB;
+
+  // skin protection: keep skin on the skin line, allow only a little of the grade through
+  float hs = radians(hSkin);
+  vec2 abSkin = CSkin * vec2(cos(hs), sin(hs)) + tintAB * 0.25;
+  ab = mix(ab, abSkin, skin * 0.75 * (1.0 - u_mono));
+
+  vec3 outLin = gamutMap(vec3(L, ab));
+  o = vec4(l2s(outLin), 1.0);
+}`;
+
+const GLSL_FINISH = GLSL_COMMON + GLSL_KNEE + `
+uniform sampler2D u_img;
+uniform sampler2D u_glowA;   // narrow
+uniform sampler2D u_glowB;   // wide
+uniform sampler2D u_streak;
+uniform vec2 u_size;          // output px
+uniform float u_halation, u_bloom, u_mist, u_streakAmt, u_grain, u_grainSize, u_vignette, u_leak, u_fringe, u_letter, u_mono;
+uniform float u_seed;
+uniform float u_glow;         // 1 if glow maps valid
+
+float vnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  float a = hash(i), b = hash(i+vec2(1,0)), c = hash(i+vec2(0,1)), d = hash(i+vec2(1,1));
+  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);
+}
+
+void main(){
+  vec2 uv = v_uv;
+  float aspect = u_size.x / u_size.y;
+  vec3 col;
+  if(u_fringe > 0.0){
+    vec2 dir = (uv - 0.5) * vec2(1.0, 1.0/aspect);
+    vec2 off = dir * length(dir) * u_fringe * 0.018 * vec2(1.0, aspect);
+    col = vec3(texture(u_img, uv - off).r, texture(u_img, uv).g, texture(u_img, uv + off).b);
+  } else col = texture(u_img, uv).rgb;
+
+  vec3 lin = s2l(col);
+  float Y = luma(lin);
+
+  if(u_glow > 0.5){
+    vec3 gA = texture(u_glowA, uv).rgb;
+    vec3 gB = texture(u_glowB, uv).rgb;
+    vec3 e0 = knee(col);
+    // halation: light that scattered past the edge of a highlight, so only the spill outside it glows
+    float hal = max(luma(gA) - luma(e0)*0.85, 0.0) + max(luma(gB) - luma(e0), 0.0)*0.5;
+    lin += vec3(1.0, 0.2, 0.05) * hal * u_halation * 8.0;
+    // bloom: soft light spill, keeps source colour
+    lin += max(gB*1.1 + gA*0.35 - e0*0.6, 0.0) * u_bloom * 3.2;
+    // mist (black diffusion): halos + gentle shadow lift + softened contrast
+    lin = mix(lin, lin*0.88 + max(gB - e0*0.4, 0.0)*1.5 + gA*0.4 + 0.012, u_mist*0.7);
+    if(u_streakAmt > 0.0){
+      float s = luma(texture(u_streak, uv).rgb);
+      lin += vec3(0.30, 0.55, 1.0) * s * u_streakAmt * 5.0;
+    }
+  }
+
+  // light leak (screen blend of a warm, off-frame source)
+  if(u_leak > 0.0){
+    float side = fract(u_seed*0.618) < 0.5 ? 0.0 : 1.0;
+    vec2 p = vec2(mix(-0.08, 1.08, side), 0.25 + 0.5*fract(u_seed*0.37));
+    vec2 q = (uv - p) * vec2(aspect, 1.0);
+    float r = length(q);
+    float m = exp(-r*r*5.5) + 0.22*exp(-pow(abs(q.y)*6.0, 2.0)) * exp(-abs(q.x)*3.0);
+    vec3 lc = mix(vec3(1.0, 0.86, 0.45), vec3(1.0, 0.25, 0.05), smoothstep(0.0, 0.7, r));
+    vec3 leak = lc * m * u_leak * 1.1;
+    lin = 1.0 - (1.0 - min(lin, 1.0)) * (1.0 - clamp(leak, 0.0, 1.0));
+  }
+
+  // vignette (linear light)
+  if(u_vignette != 0.0){
+    vec2 q = (uv - 0.5) * 2.0;
+    q.x *= mix(1.0, aspect, 0.25);
+    float m = smoothstep(0.45, 1.55, length(q));
+    m = m*m*(3.0-2.0*m);
+    if(u_vignette < 0.0) lin *= 1.0 + u_vignette * 0.85 * m;
+    else lin = mix(lin, vec3(1.0), u_vignette * 0.55 * m);
+  }
+
+  vec3 v = l2s(lin);
+
+  // film grain: resolution-independent, strongest in midtones
+  if(u_grain > 0.0){
+    float cells = mix(1500.0, 320.0, u_grainSize);
+    vec2 p = uv * vec2(aspect, 1.0) * cells + u_seed*17.0;
+    float n = (vnoise(p) + 0.5*vnoise(p*2.13 + 31.7) + 0.25*vnoise(p*4.31 + 7.3)) / 1.75 - 0.5;
+    vec3 nc = vec3(vnoise(p*1.7 + 3.1), vnoise(p*1.7 + 11.9), vnoise(p*1.7 + 23.4)) - 0.5;
+    float lv = luma(v);
+    float amp = u_grain * 0.42 * (0.3 + 2.8*lv*(1.0-lv));
+    v += (n + nc*0.35*(1.0 - u_mono)) * amp;
+  }
+
+  // letterbox
+  if(u_letter > 0.0 && aspect < u_letter){
+    float bar = 0.5 * (1.0 - aspect/u_letter);
+    if(uv.y < bar || uv.y > 1.0 - bar) v = vec3(0.0);
+  }
+
+  v += (hash(gl_FragCoord.xy + u_seed) - 0.5) / 255.0;
+  o = vec4(clamp(v, 0.0, 1.0), 1.0);
+}`;
+
+;
+// ── renderer.js
+/* Chroma — WebGL 2 renderer. One instance per canvas. */
+
+class Renderer {
+  constructor(canvas, opts = {}) {
+    this.canvas = canvas;
+    const gl = canvas.getContext('webgl2', {
+      alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false,
+      preserveDrawingBuffer: !!opts.preserve, powerPreference: 'high-performance',
+    });
+    if (!gl) throw new Error('This device does not support WebGL 2, which Chroma needs to grade photos.');
+    this.gl = gl;
+    this.half = !!gl.getExtension('EXT_color_buffer_float');
+    this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    this.vao = gl.createVertexArray();
+    this.progs = {
+      down: this._program(GLSL_DOWN), blur: this._program(GLSL_BLUR), streak: this._program(GLSL_STREAK),
+      extract: this._program(GLSL_EXTRACT), grade: this._program(GLSL_GRADE), finish: this._program(GLSL_FINISH),
+    };
+    this.targets = {};
+    this.curveTex = this._texture(256, 1, null, gl.RGBA8, gl.LINEAR);
+    this.curveKey = null;
+    this.black = this._texture(1, 1, new Uint8Array([0, 0, 0, 255]), gl.RGBA8, gl.NEAREST);
+    this.src = null;
+  }
+
+  _program(fs) {
+    const gl = this.gl, p = gl.createProgram();
+    for (const [type, code] of [[gl.VERTEX_SHADER, GLSL_VERT], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, code); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader: ' + gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Link: ' + gl.getProgramInfoLog(p));
+    const loc = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+    for (let i = 0; i < n; i++) {
+      const info = gl.getActiveUniform(p, i), name = info.name.replace(/\[0\]$/, '');
+      loc[name] = gl.getUniformLocation(p, info.name);
+    }
+    return { p, loc };
+  }
+
+  _texture(w, h, data, fmt, filter) {
+    const gl = this.gl, t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const half = fmt === gl.RGBA16F;
+    gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, half ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE, data);
+    return t;
+  }
+
+  _target(name, w, h, hdr) {
+    const gl = this.gl;
+    let t = this.targets[name];
+    if (t && t.w === w && t.h === h) return t;
+    if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
+    const fmt = hdr && this.half ? gl.RGBA16F : gl.RGBA8;
+    const tex = this._texture(w, h, null, fmt, gl.LINEAR), fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    t = this.targets[name] = { tex, fb, w, h };
+    return t;
+  }
+
+  setSource(img) {
+    const gl = this.gl;
+    let w = img.width, h = img.height;
+    if (Math.max(w, h) > this.maxTex) { // downscale to what this GPU accepts
+      const k = this.maxTex / Math.max(w, h), c = document.createElement('canvas');
+      c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      img = c; w = c.width; h = c.height;
+    }
+    if (this.src) gl.deleteTexture(this.src);
+    this.src = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.src);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.BROWSER_DEFAULT_WEBGL);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.srcW = w; this.srcH = h;
+  }
+
+  _pass(prog, target, w, h, textures, uniforms) {
+    const gl = this.gl, P = this.progs[prog];
+    gl.useProgram(P.p);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fb : null);
+    gl.viewport(0, 0, w, h);
+    let unit = 0;
+    for (const name in textures) {
+      if (!(name in P.loc)) continue;
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, textures[name] || this.black);
+      gl.uniform1i(P.loc[name], unit++);
+    }
+    for (const name in uniforms) {
+      const l = P.loc[name], v = uniforms[name];
+      if (l == null) continue;
+      if (typeof v === 'number') gl.uniform1f(l, v);
+      else if (v.length === 9 && name !== 'u_bandH' && name !== 'u_bandS' && name !== 'u_bandL') gl.uniformMatrix3fv(l, false, v);
+      else if (name.startsWith('u_band')) gl.uniform1fv(l, v);
+      else if (v.length === 2) gl.uniform2fv(l, v);
+      else if (v.length === 3) gl.uniform3fv(l, v);
+      else if (v.length === 4) gl.uniform4fv(l, v);
+    }
+    gl.bindVertexArray(this.vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /* P: resolved params · g: {w,h,mat} geometry · opts: {neutral, seed} */
+  render(P, g, opts = {}) {
+    if (!this.src) return;
+    const gl = this.gl, { w, h, mat } = g;
+    if (this.canvas.width !== w) this.canvas.width = w;
+    if (this.canvas.height !== h) this.canvas.height = h;
+    const neutral = !!opts.neutral || isNeutral(P);
+    const long = Math.max(w, h);
+
+    // curve LUT
+    if (this.curveKey !== P.curveKey) {
+      gl.bindTexture(gl.TEXTURE_2D, this.curveTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, curveLUT(P.curves, P.curveAmount));
+      this.curveKey = P.curveKey;
+    }
+
+    // clarity map
+    let clar = null;
+    if (!neutral && P.clarity) {
+      const k = Math.min(1, 320 / long), cw = Math.max(2, Math.round(w * k)), ch = Math.max(2, Math.round(h * k));
+      const A = this._target('clarA', cw, ch), B = this._target('clarB', cw, ch), s = 2.6 * (Math.max(cw, ch) / 320);
+      this._pass('down', A, cw, ch, { u_src: this.src }, { u_geo: mat, u_step: [1 / cw, 1 / ch] });
+      this._pass('blur', B, cw, ch, { u_tex: A.tex }, { u_dir: [s / cw, 0] });
+      this._pass('blur', A, cw, ch, { u_tex: B.tex }, { u_dir: [0, s / ch] });
+      clar = A.tex;
+    }
+
+    // grade
+    const G = this._target('grade', w, h);
+    const wb = wbGains(P.temp, P.tint);
+    this._pass('grade', G, w, h, { u_src: this.src, u_clar: clar, u_curve: this.curveTex }, {
+      u_geo: mat, u_outSize: [w, h], u_wb: wb, u_exposure: P.exposure,
+      u_mixer: P.mixer ? new Float32Array([P.mixer[0][0], P.mixer[1][0], P.mixer[2][0], P.mixer[0][1], P.mixer[1][1], P.mixer[2][1], P.mixer[0][2], P.mixer[1][2], P.mixer[2][2]]) : new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+      u_clarity: P.clarity / 100, u_sharpen: P.sharpen / 100, u_rolloff: P.rolloff / 100,
+      u_tone: [P.highlights / 100, P.shadows / 100, P.whites / 100, P.blacks / 100],
+      u_contrast: Math.exp((P.contrast / 100) * 0.85), u_fade: P.fade / 100,
+      u_vib: P.vibrance / 100, u_sat: P.saturation / 100, u_density: P.density / 100,
+      u_hlDesat: P.hlDesat / 100, u_shDesat: P.shDesat / 100, u_mono: P.mono / 100, u_skin: P.skin / 100,
+      u_wSh: P.wSh, u_wMid: P.wMid, u_wHi: P.wHi, u_wGlobal: P.wGlobal, u_balance: P.balance / 100,
+      u_bandH: P.bandH, u_bandS: P.bandS, u_bandL: P.bandL, u_neutral: neutral ? 1 : 0,
+    });
+
+    // glow maps
+    const fxOn = !opts.neutral;
+    const glow = fxOn && (P.halation || P.bloom || P.mist || P.streak);
+    let gA = null, gB = null, gS = null;
+    if (glow) {
+      const k = Math.min(1, 480 / long), bw = Math.max(4, Math.round(w * k)), bh = Math.max(4, Math.round(h * k));
+      const s = Math.max(bw, bh) / 480;
+      const E = this._target('ext', bw, bh, true), A1 = this._target('a1', bw, bh, true), A2 = this._target('a2', bw, bh, true);
+      this._pass('extract', E, bw, bh, { u_tex: G.tex }, { u_step: [1 / bw, 1 / bh] });
+      this._pass('blur', A2, bw, bh, { u_tex: E.tex }, { u_dir: [1.4 * s / bw, 0] });
+      this._pass('blur', A1, bw, bh, { u_tex: A2.tex }, { u_dir: [0, 1.4 * s / bh] });
+      gA = A1.tex;
+      const hw = Math.max(2, bw >> 1), hh = Math.max(2, bh >> 1);
+      const B1 = this._target('b1', hw, hh, true), B2 = this._target('b2', hw, hh, true);
+      this._pass('blur', B1, hw, hh, { u_tex: A1.tex }, { u_dir: [3 * s / bw, 0] });
+      this._pass('blur', B2, hw, hh, { u_tex: B1.tex }, { u_dir: [0, 3 * s / bh] });
+      this._pass('blur', B1, hw, hh, { u_tex: B2.tex }, { u_dir: [6 * s / bw, 0] });
+      this._pass('blur', B2, hw, hh, { u_tex: B1.tex }, { u_dir: [0, 6 * s / bh] });
+      gB = B2.tex;
+      if (P.streak) {
+        const S1 = this._target('s1', bw, bh, true), S2 = this._target('s2', bw, bh, true);
+        this._pass('streak', S1, bw, bh, { u_tex: E.tex }, { u_dir: [2.5 * s / bw, 0] });
+        this._pass('streak', S2, bw, bh, { u_tex: S1.tex }, { u_dir: [14 * s / bw, 0] });
+        gS = S2.tex;
+      }
+    }
+
+    const f = fxOn ? P : DEFAULTS;
+    this._pass('finish', null, w, h, { u_img: G.tex, u_glowA: gA, u_glowB: gB, u_streak: gS }, {
+      u_size: [w, h], u_halation: f.halation / 100, u_bloom: f.bloom / 100, u_mist: f.mist / 100,
+      u_streakAmt: f.streak / 100, u_grain: f.grain / 100, u_grainSize: f.grainSize / 100, u_vignette: f.vignette / 100,
+      u_leak: f.leak / 100, u_fringe: f.fringe / 100, u_letter: LETTERBOX[Math.round(f.letterbox)] || 0,
+      u_mono: (P.mono || 0) / 100, u_seed: opts.seed || 1, u_glow: glow ? 1 : 0,
+    });
+  }
+
+  dispose() {
+    const ext = this.gl.getExtension('WEBGL_lose_context');
+    if (ext) ext.loseContext();
+  }
+}
+
+;
+// ── icons.js
+/* Chroma — line icons (24×24, stroke = currentColor). */
+const ICONS = {
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h11a5 5 0 010 10h-2"/>',
+  redo: '<path d="M15 7l5 5-5 5"/><path d="M20 12H9a5 5 0 000 10h2"/>',
+  share: '<path d="M12 3v12M7.5 7.5L12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/>',
+  compare: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M12 3v18"/><path d="M12 4.5h5.5a3 3 0 013 3v9a3 3 0 01-3 3H12z" fill="currentColor" stroke="none" opacity=".5"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  photo: '<rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="M21 15l-5-5-8 9"/>',
+  camera: '<path d="M4 8.5A2.5 2.5 0 016.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0120 8.5v8A2.5 2.5 0 0117.5 19h-11A2.5 2.5 0 014 16.5z"/><circle cx="12" cy="12.5" r="3.5"/>',
+  looks: '<circle cx="9" cy="9" r="5.5"/><circle cx="15" cy="9" r="5.5"/><circle cx="12" cy="14.5" r="5.5"/>',
+  fx: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"/>',
+  adjust: '<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="19" cy="16" r="2" fill="currentColor"/>',
+  crop: '<path d="M7 3v13a1 1 0 001 1h13"/><path d="M3 7h13a1 1 0 011 1v13"/>',
+  rotate: '<path d="M4 12a8 8 0 108-8H9"/><path d="M11 1L8 4l3 3"/>',
+  flip: '<path d="M12 3v18" stroke-dasharray="2 2.5"/><path d="M9 6L3 18h6zM15 6l6 12h-6z"/>',
+  reset: '<path d="M4 4v6h6"/><path d="M5 15a8 8 0 102-8.5L4 10"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  heart: '<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0112 7.3 4.3 4.3 0 0119.5 10c0 5.6-7.5 10-7.5 10z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6.5 7l1 13h9l1-13"/>',
+  more: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
+  save: '<path d="M6 3h9l4 4v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M8 3v5h7V3M8 21v-7h8v7"/>',
+  download: '<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/>',
+  sparkle: '<path d="M12 3l1.6 5.4L19 10l-5.4 1.6L12 17l-1.6-5.4L5 10l5.4-1.6z"/>',
+  wand: '<path d="M4 20L15 9"/><path d="M15 3v3M18 6h3M15 9l2 2M19 1.5l.8 1.7 1.7.8-1.7.8-.8 1.7-.8-1.7L16.5 4l1.7-.8z"/>',
+  // adjustments
+  exposure: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12h7M12 8.5v7"/>',
+  contrast: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 010 16z" fill="currentColor"/>',
+  highlights: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  shadows: '<path d="M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z"/>',
+  whites: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5" fill="currentColor" opacity=".35"/>',
+  blacks: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="5" fill="currentColor"/>',
+  fade: '<path d="M12 3.5s6 6.4 6 10.5a6 6 0 01-12 0c0-4.1 6-10.5 6-10.5z"/><path d="M8.5 15a3.5 3.5 0 003.5 3" opacity=".6"/>',
+  rolloff: '<path d="M3 20C9 20 10 6 21 5"/><path d="M3 4v16h18" opacity=".45"/>',
+  temp: '<path d="M10 14.5V5a2 2 0 014 0v9.5a4 4 0 11-4 0z"/><path d="M12 9v7"/>',
+  tint: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16" fill="currentColor" opacity=".45"/>',
+  vibrance: '<path d="M12 4l1.5 4.5L18 10l-4.5 1.5L12 16l-1.5-4.5L6 10l4.5-1.5z"/><path d="M6 17l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  saturation: '<circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/>',
+  density: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12.5l9 5 9-5M3 16.5l9 5 9-5" opacity=".6"/>',
+  skin: '<circle cx="12" cy="9" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0115 0"/>',
+  mono: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/><path d="M12 4v16"/>',
+  clarity: '<path d="M12 3l9 16H3z"/><path d="M12 10v4"/>',
+  sharpen: '<path d="M12 2.5l7 9.5-7 9.5L5 12z"/><path d="M12 2.5v19" opacity=".5"/>',
+  hlDesat: '<circle cx="12" cy="12" r="8"/><path d="M7 9h10M6 12.5h12" opacity=".5"/>',
+  shDesat: '<circle cx="12" cy="12" r="8"/><path d="M6 12.5h12M7 16h10" opacity=".5"/>',
+  // effects
+  halation: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.5" opacity=".55"/><circle cx="12" cy="12" r="9.5" opacity=".25"/>',
+  bloom: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" opacity=".6"/><circle cx="12" cy="12" r="8" opacity=".25"/>',
+  mist: '<path d="M7 17.5h10a4 4 0 00.5-8 5.5 5.5 0 00-10.6 1.5A3.3 3.3 0 007 17.5z"/><path d="M4 21h16" opacity=".5"/>',
+  streak: '<path d="M1.5 12h21" opacity=".7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M5 9.5h14M5 14.5h14" opacity=".3"/>',
+  grain: '<circle cx="6" cy="6" r="1.1" fill="currentColor"/><circle cx="12" cy="7" r="1.1" fill="currentColor"/><circle cx="18" cy="5.5" r="1.1" fill="currentColor"/><circle cx="8" cy="12" r="1.1" fill="currentColor"/><circle cx="15" cy="12.5" r="1.1" fill="currentColor"/><circle cx="5.5" cy="18" r="1.1" fill="currentColor"/><circle cx="12" cy="17.5" r="1.1" fill="currentColor"/><circle cx="18.5" cy="18" r="1.1" fill="currentColor"/>',
+  grainSize: '<circle cx="7" cy="8" r="2.4" fill="currentColor"/><circle cx="16" cy="7" r="1.4" fill="currentColor"/><circle cx="15" cy="16" r="3" fill="currentColor"/><circle cx="6.5" cy="17" r="1" fill="currentColor"/>',
+  vignette: '<rect x="3" y="4" width="18" height="16" rx="3"/><ellipse cx="12" cy="12" rx="5.5" ry="4.5" opacity=".55"/>',
+  leak: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9c4 0 6 2 7 5s-1 6-3 6" opacity=".55"/><circle cx="5.5" cy="8" r="2" fill="currentColor" opacity=".7"/>',
+  fringe: '<circle cx="10" cy="12" r="6" opacity=".55"/><circle cx="14" cy="12" r="6"/>',
+  letterbox: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 8h18M3 16h18"/><path d="M3.5 4.5h17v3.5h-17zM3.5 16h17v3.5h-17z" fill="currentColor" stroke="none"/>',
+};
+
+function icon(name, size = 22, extra = '') {
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${ICONS[name] || ''}</svg>`;
+}
+
+;
+// ── store.js
+/* Chroma — local storage: projects in IndexedDB, custom looks in localStorage. Nothing leaves the device. */
+const Store = {
+  _db: null,
+  open() {
+    if (this._db) return Promise.resolve(this._db);
+    return new Promise((res, rej) => {
+      if (!('indexedDB' in self)) return rej(new Error('No IndexedDB'));
+      const r = indexedDB.open('chroma-studio', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('projects', { keyPath: 'id' });
+      r.onsuccess = () => res((this._db = r.result));
+      r.onerror = () => rej(r.error);
+    });
+  },
+  async _tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((res, rej) => {
+      const tx = db.transaction('projects', mode), st = tx.objectStore('projects');
+      const out = fn(st);
+      tx.oncomplete = () => res(out && 'result' in out ? out.result : out);
+      tx.onerror = () => rej(tx.error);
+    });
+  },
+  put(p) { return this._tx('readwrite', s => s.put(p)).catch(() => null); },
+  async patch(id, fields) {
+    const p = await this.get(id);
+    if (p) return this.put({ ...p, ...fields });
+  },
+  get(id) { return this._tx('readonly', s => s.get(id)).catch(() => null); },
+  remove(id) { return this._tx('readwrite', s => s.delete(id)).catch(() => null); },
+  async list() {
+    const all = await this._tx('readonly', s => s.getAll()).catch(() => []);
+    return (all || []).map(({ blob, ...rest }) => rest).sort((a, b) => b.updated - a.updated);
+  },
+
+  myLooks() {
+    try { return JSON.parse(localStorage.getItem('chroma.looks') || '[]'); } catch { return []; }
+  },
+  saveMyLooks(list) { try { localStorage.setItem('chroma.looks', JSON.stringify(list)); } catch {} },
+  favs() { try { return new Set(JSON.parse(localStorage.getItem('chroma.favs') || '[]')); } catch { return new Set(); } },
+  saveFavs(set) { try { localStorage.setItem('chroma.favs', JSON.stringify([...set])); } catch {} },
+};
+
+;
+// ── app.js
+/* Chroma — application shell: home, editor, gestures, panels, export. */
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const el = html => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const haptic = (ms = 6) => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+const raf = () => new Promise(r => requestAnimationFrame(() => r()));
+
+const PROXY_LONG = 2048, THUMB_LONG = 220;
+
+const A = {
+  doc: null, file: null, proxy: null, thumbSrc: null,
+  main: null, thumbR: null,
+  hist: [], fut: [],
+  tab: 'looks', collection: 'cinema', group: 'light', tool: { adjust: 'exposure', fx: 'halation' }, band: 0,
+  showIntensity: false, comparing: false, stickyCompare: false,
+  view: { z: 1, x: 0, y: 0 },
+  myLooks: [], thumbsKey: '', geoCache: null,
+};
+
+/* ───────── looks ───────── */
+function allLooks() { return LOOKS.concat(A.myLooks); }
+function findLook(id) { return id ? allLooks().find(l => l.id === id) || null : null; }
+function newDoc(name) {
+  return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || 'Photo', look: null, amount: 100,
+    adj: emptyAdj(), fx: {}, geo: emptyGeo(), seed: Math.floor(Math.random() * 1000) + 1, created: Date.now() };
+}
+function params(doc = A.doc) { return resolveParams(findLook(doc.look), doc.amount, doc.adj, doc.fx); }
+
+/* ───────── history ───────── */
+const snap = () => JSON.stringify({ look: A.doc.look, amount: A.doc.amount, adj: A.doc.adj, fx: A.doc.fx, geo: A.doc.geo });
+let pending = null;
+function begin() { if (!pending) pending = snap(); }
+function commit() {
+  const before = pending || null; pending = null;
+  const now = snap();
+  if (before && before !== now) { A.hist.push(before); if (A.hist.length > 80) A.hist.shift(); A.fut = []; }
+  updateHistoryButtons(); scheduleSave();
+}
+function restore(s) { Object.assign(A.doc, JSON.parse(s)); onDocChanged(true); }
+function undo() { if (!A.hist.length) return; A.fut.push(snap()); restore(A.hist.pop()); haptic(); }
+function redo() { if (!A.fut.length) return; A.hist.push(snap()); restore(A.fut.pop()); haptic(); }
+function updateHistoryButtons() {
+  $('#undoBtn').disabled = !A.hist.length; $('#redoBtn').disabled = !A.fut.length;
+}
+function onDocChanged(full) {
+  if (full) { A.thumbsKey = ''; renderPanel(); }
+  else refreshPanelValues();
+  updateHistoryButtons(); requestRender(); scheduleSave();
+}
+
+/* ───────── rendering ───────── */
+let renderQueued = false;
+function requestRender() {
+  if (renderQueued) return; renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderMain(); });
+}
+function mainGeometry() {
+  return geometry(A.proxy.width, A.proxy.height, A.doc.geo, PROXY_LONG);
+}
+function renderMain() {
+  if (!A.main || !A.proxy || !A.doc) return;
+  const g = mainGeometry();
+  A.geoCache = g;
+  const neutral = A.comparing || A.stickyCompare;
+  try { A.main.render(params(), g, { neutral, seed: A.doc.seed }); } catch (e) { console.error(e); }
+  layoutFrame(g.w, g.h);
+  const amb = $('#ambient');
+  if (amb) amb.getContext('2d').drawImage(A.main.canvas, 0, 0, amb.width, amb.height);
+  $('#origBadge').classList.toggle('on', neutral);
+}
+function layoutFrame(w, h) {
+  const stage = $('#stage'), r = stage.getBoundingClientRect();
+  const pad = 14, aw = Math.max(50, r.width - pad * 2), ah = Math.max(50, r.height - pad * 2);
+  const k = Math.min(aw / w, ah / h);
+  const fw = Math.round(w * k), fh = Math.round(h * k);
+  const frame = $('#frame');
+  if (frame._w !== fw || frame._h !== fh) { frame.style.width = fw + 'px'; frame.style.height = fh + 'px'; frame._w = fw; frame._h = fh; }
+  applyViewTransform();
+}
+function applyViewTransform() {
+  const v = A.view;
+  $('#frame').style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
+}
+
+// Thumbnails: render each look onto a small copy of the (cropped) photo.
+let thumbJob = 0;
+function renderThumbs(force) {
+  if (!A.thumbR || !A.thumbSrc) return;
+  const items = $$('.look[data-id]', $('#panel'));
+  const key = A.doc.id + JSON.stringify(A.doc.geo) + A.collection + items.length;
+  if (!force && key === A.thumbsKey) return;
+  A.thumbsKey = key;
+  const job = ++thumbJob;
+  const g = geometry(A.thumbSrc.width, A.thumbSrc.height, A.doc.geo, THUMB_LONG);
+  let i = 0;
+  const step = () => {
+    if (job !== thumbJob) return;
+    const t0 = performance.now();
+    while (i < items.length && performance.now() - t0 < 12) {
+      const item = items[i++], c = item.querySelector('canvas'), id = item.dataset.id;
+      const look = findLook(id);
+      A.thumbR.render(resolveParams(look, 100, null, null), g, { neutral: !look, seed: 3 });
+      drawCover(c, A.thumbR.canvas);
+    }
+    if (i < items.length) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function drawCover(dst, src) {
+  const ctx = dst.getContext('2d'), W = dst.width, H = dst.height;
+  const k = Math.max(W / src.width, H / src.height), w = src.width * k, h = src.height * k;
+  ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h);
+}
+
+/* ───────── image loading ───────── */
+function loadImage(blob) {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(blob), img = new Image();
+    img.decoding = 'async';
+    img.onload = () => { res(img); setTimeout(() => URL.revokeObjectURL(url), 1000); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('This photo format is not supported by your browser. Try a JPEG or PNG.')); };
+    img.src = url;
+  });
+}
+function scaled(img, maxLong, maxArea) {
+  const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  let k = Math.min(1, maxLong / Math.max(w, h));
+  if (maxArea) k = Math.min(k, Math.sqrt(maxArea / (w * h)));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+async function openBlob(blob, name, doc) {
+  showLoading(true);
+  try {
+    const img = await loadImage(blob);
+    A.file = blob;
+    const nw = img.naturalWidth, nh = img.naturalHeight;
+    const fk = Math.min(1, A.main.maxTex / Math.max(nw, nh), Math.sqrt(MAX_AREA / (nw * nh)));
+    A.fullW = Math.round(nw * fk); A.fullH = Math.round(nh * fk);
+    A.proxy = scaled(img, Math.min(PROXY_LONG, A.main.maxTex));
+    A.thumbSrc = scaled(A.proxy, THUMB_LONG * 1.2);
+    A.main.setSource(A.proxy);
+    A.thumbR.setSource(A.thumbSrc);
+    A.doc = doc || newDoc((name || 'Photo').replace(/\.[^.]+$/, ''));
+    A.doc.adj = Object.assign(emptyAdj(), A.doc.adj);
+    A.doc.geo = Object.assign(emptyGeo(), A.doc.geo);
+    A.doc.fx = A.doc.fx || {};
+    A.hist = []; A.fut = []; A.view = { z: 1, x: 0, y: 0 }; A.thumbsKey = '';
+    if (!doc) {
+      await Store.put({ id: A.doc.id, name: A.doc.name, blob, doc: A.doc, thumb: '', updated: Date.now() });
+    }
+    showView('editor');
+    setTab(A.tab);
+    await raf();
+    renderMain();
+    scheduleSave();
+  } catch (e) {
+    toast(e.message || 'Could not open this photo');
+  } finally { showLoading(false); }
+}
+
+async function openSample(lookId) {
+  const blob = await (await fetch(SAMPLE_URL)).blob();
+  await openBlob(blob, 'Alpine Lake');
+  if (lookId) { A.doc.look = lookId; A.collection = findLook(lookId).c; onDocChanged(true); }
+}
+
+/* ───────── autosave ───────── */
+let saveTimer = 0;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    if (!A.doc) return;
+    renderMain(); // ensure drawing buffer is fresh in this task
+    const c = document.createElement('canvas'), src = A.main.canvas, k = 360 / Math.max(src.width, src.height);
+    c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
+    c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+    const thumb = c.toDataURL('image/jpeg', 0.8);
+    Store.patch(A.doc.id, { doc: A.doc, name: A.doc.name, thumb, updated: Date.now() });
+  }, 700);
+}
+
+/* ───────── views ───────── */
+function showView(v) {
+  $('#home').hidden = v !== 'home';
+  $('#editor').hidden = v !== 'editor';
+  document.body.dataset.view = v;
+  if (v === 'home') { renderHome(); }
+}
+function showLoading(on) { $('#loading').classList.toggle('on', on); }
+function toast(msg, ms = 2400) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('on');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), ms);
+}
+
+/* ───────── home ───────── */
+let heroIndex = 0, heroTimer = 0, sampleImg = null, sampleCanvas = null;
+async function renderHome() {
+  // recents
+  const list = await Store.list();
+  const rec = $('#recents');
+  rec.innerHTML = '';
+  $('#recentsHead').hidden = !list.length;
+  for (const p of list.slice(0, 12)) {
+    const item = el(`<button class="recent" data-id="${p.id}"><img alt="" src="${p.thumb || ''}"><span>${esc(p.name)}</span><i class="del" title="Remove">${icon('close', 14)}</i></button>`);
+    item.addEventListener('click', async e => {
+      if (e.target.closest('.del')) {
+        e.stopPropagation();
+        if (confirm(`Remove “${p.name}” from Recent? The original photo in your library is not affected.`)) { await Store.remove(p.id); renderHome(); }
+        return;
+      }
+      const full = await Store.get(p.id);
+      if (full && full.blob) openBlob(full.blob, full.name, full.doc);
+      else toast('This project could not be opened');
+    });
+    rec.append(item);
+  }
+  await renderShelf();
+}
+
+async function ensureSample() {
+  if (sampleCanvas) return sampleCanvas;
+  const blob = await (await fetch(SAMPLE_URL)).blob();
+  sampleImg = await loadImage(blob);
+  sampleCanvas = scaled(sampleImg, 900);
+  return sampleCanvas;
+}
+
+const FEATURED = ['print-2383', 'karachi-film', 'tungsten-800', 'desert-epic', 'neon-nights', 'portrait-400', 'moody-explorer', 'crimson-ir', 'silver-gelatin'];
+async function renderShelf() {
+  const src = await ensureSample();
+  const heroR = A.heroR;
+  heroR.setSource(src);
+  const hero = $('#heroCanvas');
+  const g = geometry(src.width, src.height, emptyGeo(), 900);
+  const paintHero = () => {
+    const look = findLook(FEATURED[heroIndex % FEATURED.length]);
+    heroR.render(resolveParams(look, 100), g, { seed: 7 });
+    hero.width = heroR.canvas.width; hero.height = heroR.canvas.height;
+    const ctx = hero.getContext('2d');
+    ctx.drawImage(heroR.canvas, 0, 0);
+    $('#heroName').textContent = look.name;
+    $('#heroRef').textContent = look.ref;
+    $('#heroCard').dataset.look = look.id;
+    hero.classList.remove('fadein'); void hero.offsetWidth; hero.classList.add('fadein');
+  };
+  paintHero();
+  clearTimeout(heroTimer);
+  const tick = () => { heroTimer = setTimeout(() => { if (!$('#home').hidden) { heroIndex++; paintHero(); } tick(); }, 4200); };
+  tick();
+
+  // shelf of collections
+  const shelf = $('#shelf');
+  if (!shelf.childElementCount) {
+    const g2 = geometry(src.width, src.height, emptyGeo(), 360);
+    for (const col of COLLECTIONS) {
+      const looks = LOOKS.filter(l => l.c === col.id);
+      const card = el(`<div class="collection"><div class="col-head"><h4>${col.name}</h4><span>${looks.length} looks · ${col.blurb}</span></div><div class="col-row scroller"></div></div>`);
+      const row = card.querySelector('.col-row');
+      for (const look of looks) {
+        const b = el(`<button class="shelf-look" data-look="${look.id}"><canvas width="240" height="300"></canvas><span>${look.name}</span></button>`);
+        heroR.render(resolveParams(look, 100), g2, { seed: 5 });
+        drawCover(b.querySelector('canvas'), heroR.canvas);
+        b.addEventListener('click', () => openSample(look.id));
+        row.append(b);
+      }
+      shelf.append(card);
+    }
+  }
+}
+
+/* ───────── editor: tabs & panels ───────── */
+function setTab(tab) {
+  A.tab = tab;
+  $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const idx = ['looks', 'fx', 'adjust', 'crop'].indexOf(tab);
+  $('#tabs .pill').style.transform = `translateX(${idx * 100}%)`;
+  document.body.dataset.tab = tab;
+  if (tab !== 'crop') { /* keep view zoom */ } else { A.view = { z: 1, x: 0, y: 0 }; applyViewTransform(); }
+  renderPanel();
+  requestAnimationFrame(() => { layoutFrame(...(A.geoCache ? [A.geoCache.w, A.geoCache.h] : [1, 1])); });
+}
+
+function renderPanel() {
+  const p = $('#panel');
+  p.innerHTML = '';
+  p.dataset.tab = A.tab;
+  if (!A.doc) return;
+  ({ looks: panelLooks, fx: panelFx, adjust: panelAdjust, crop: panelCrop })[A.tab](p);
+}
+function refreshPanelValues() {
+  const p = $('#panel');
+  (p._refresh || []).forEach(f => f());
+}
+function onRefresh(p, f) { (p._refresh = p._refresh || []).push(f); }
+
+/* Looks */
+function panelLooks(p) {
+  p._refresh = [];
+  const look = findLook(A.doc.look);
+  const cols = COLLECTIONS.concat(A.myLooks.length ? [{ id: 'mine', name: 'My Looks' }] : []);
+  if (!cols.find(c => c.id === A.collection)) A.collection = 'cinema';
+
+  const top = el(`<div class="looks-top"></div>`);
+  const info = el(`<button class="look-info"><b></b><span></span>${icon('more', 16)}</button>`);
+  const chips = el(`<div class="chips scroller"></div>`);
+  cols.forEach(c => {
+    const b = el(`<button class="chip ${c.id === A.collection ? 'on' : ''}">${c.name}</button>`);
+    b.onclick = () => { A.collection = c.id; haptic(); renderPanel(); };
+    chips.append(b);
+  });
+  const intensity = ruler({
+    label: 'Intensity', min: 0, max: 100, value: A.doc.amount, zero: 100, format: v => Math.round(v),
+    onStart: begin, onInput: v => { A.doc.amount = v; requestRender(); const s = $('.look-info span', p); if (s) s.textContent = `${Math.round(v)}% · tap look again to close`; }, onEnd: commit,
+  });
+  top.append(A.showIntensity && look ? intensity : chips);
+  p.append(top);
+
+  const row = el(`<div class="looks-row scroller"></div>`);
+  const list = A.collection === 'mine' ? A.myLooks : LOOKS.filter(l => l.c === A.collection);
+  const none = el(`<button class="look ${!look ? 'on' : ''}" data-id=""><div class="thumb"><canvas width="132" height="168"></canvas></div><span>Original</span></button>`);
+  row.append(none);
+  list.forEach(l => row.append(el(`<button class="look ${look && look.id === l.id ? 'on' : ''}" data-id="${l.id}"><div class="thumb"><canvas width="132" height="168"></canvas><i class="tick">${icon('adjust', 15)}</i></div><span>${esc(l.name)}</span></button>`)));
+  row.addEventListener('click', e => {
+    const b = e.target.closest('.look'); if (!b) return;
+    const id = b.dataset.id || null;
+    if (id && id === A.doc.look) { A.showIntensity = !A.showIntensity; haptic(); renderPanel(); return; }
+    begin(); A.doc.look = id; A.doc.amount = 100; commit();
+    A.showIntensity = false; haptic();
+    const sl = row.scrollLeft; renderPanel(); $('.looks-row', $('#panel')).scrollLeft = sl;
+    requestRender();
+  });
+  p.append(row);
+
+  if (look) {
+    info.querySelector('b').textContent = look.name;
+    info.querySelector('span').textContent = A.showIntensity ? `${Math.round(A.doc.amount)}% · tap look again to close` : (look.ref || 'Your look');
+    info.onclick = () => lookSheet(look);
+    p.append(info);
+  } else {
+    p.append(el(`<div class="look-info muted"><span>Pick a look. Tap it again for intensity.</span></div>`));
+  }
+  // first draw of original thumb, then looks
+  requestAnimationFrame(() => {
+    const sel = row.querySelector('.look.on');
+    centerIn(sel);
+    renderThumbs(true);
+  });
+}
+
+function lookSheet(look) {
+  const mine = look.c === 'mine' || look.baked;
+  const body = el(`<div class="look-sheet">
+    <div class="ls-head"><div><span class="eyebrow">${mine ? 'My Look' : esc((COLLECTIONS.find(c => c.id === look.c) || {}).name || '')}</span><h3>${esc(look.name)}</h3></div></div>
+    ${look.ref ? `<p class="ls-ref">${esc(look.ref)}</p>` : ''}
+    ${look.note ? `<p class="ls-note">${esc(look.note)}</p>` : ''}
+    <div class="ls-actions">
+      <button class="btn glass" data-a="intensity">${icon('adjust', 18)} Intensity</button>
+      ${mine ? `<button class="btn glass danger" data-a="delete">${icon('trash', 18)} Delete</button>` : ''}
+    </div></div>`);
+  body.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    if (a.dataset.a === 'intensity') { A.showIntensity = true; closeSheet(); renderPanel(); }
+    if (a.dataset.a === 'delete') {
+      A.myLooks = A.myLooks.filter(l => l.id !== look.id); Store.saveMyLooks(A.myLooks);
+      if (A.doc.look === look.id) A.doc.look = null;
+      closeSheet(); onDocChanged(true);
+    }
+  });
+  openSheet(body);
+}
+
+/* Effects */
+function panelFx(p) {
+  p._refresh = [];
+  const P0 = () => params();
+  let sel = A.tool.fx;
+  const holder = el(`<div class="tool-top"></div>`);
+  const strip = el(`<div class="dials scroller"></div>`);
+  const fxValue = key => P0()[key];
+  const build = () => {
+    holder.innerHTML = '';
+    const def = EFFECTS.find(e => e.key === sel);
+    if (def.choices) {
+      const cur = Math.round(fxValue('letterbox'));
+      const seg = el(`<div class="seg-row"><span class="seg-label">${def.label}</span><div class="seg"></div></div>`);
+      def.choices.forEach((c, i) => {
+        const b = el(`<button class="${i === cur ? 'on' : ''}">${c}</button>`);
+        b.onclick = () => { begin(); A.doc.fx.letterbox = i; commit(); haptic(); build(); refreshDials(); requestRender(); };
+        seg.querySelector('.seg').append(b);
+      });
+      holder.append(seg);
+    } else {
+      const R = RANGE[def.key];
+      holder.append(ruler({
+        label: def.label, hint: def.tip, min: R[0], max: R[1], value: fxValue(def.key), zero: DEFAULTS[def.key],
+        format: v => Math.round(v), touched: typeof A.doc.fx[def.key] === 'number',
+        onStart: begin, onInput: v => { A.doc.fx[def.key] = v; requestRender(); refreshDials(); },
+        onEnd: commit, onReset: () => { begin(); delete A.doc.fx[def.key]; commit(); build(); refreshDials(); requestRender(); },
+      }));
+    }
+  };
+  const dials = EFFECTS.map(def => {
+    const d = dial(def.key, def.label, def.icon);
+    d.onclick = () => { sel = A.tool.fx = def.key; haptic(); strip.querySelectorAll('.dial').forEach(x => x.classList.toggle('on', x === d)); build(); };
+    strip.append(d);
+    return [def, d];
+  });
+  const refreshDials = () => {
+    const P = P0();
+    dials.forEach(([def, d]) => {
+      const R = RANGE[def.key], v = P[def.key];
+      setDial(d, def.key === 'letterbox' ? (v ? 1 : 0) : (v - DEFAULTS[def.key]) / (v < DEFAULTS[def.key] ? DEFAULTS[def.key] - R[0] : R[1] - DEFAULTS[def.key] || 1), typeof A.doc.fx[def.key] === 'number');
+      d.classList.toggle('on', def.key === sel);
+    });
+  };
+  build(); refreshDials();
+  onRefresh(p, () => { build(); refreshDials(); });
+  p.append(holder, strip);
+  requestAnimationFrame(() => { const on = strip.querySelector('.dial.on'); centerIn(on); });
+}
+
+/* Adjust */
+function panelAdjust(p) {
+  p._refresh = [];
+  const groups = el(`<div class="chips scroller groups"></div>`);
+  ADJUST_GROUPS.forEach(g => {
+    const b = el(`<button class="chip ${g.id === A.group ? 'on' : ''}">${g.name}</button>`);
+    b.onclick = () => { A.group = g.id; haptic(); renderPanel(); };
+    groups.append(b);
+  });
+  const g = ADJUST_GROUPS.find(x => x.id === A.group);
+  const body = el(`<div class="adjust-body"></div>`);
+  if (g.id === 'grade') gradeUI(body, p);
+  else if (g.id === 'hsl') hslUI(body, p);
+  else slidersUI(body, p, g);
+  p.append(body, groups);
+}
+
+function slidersUI(body, p, g) {
+  let sel = g.tools.find(t => t[0] === A.tool.adjust) ? A.tool.adjust : g.tools[0][0];
+  const holder = el(`<div class="tool-top"></div>`), strip = el(`<div class="dials scroller"></div>`);
+  const build = () => {
+    holder.innerHTML = '';
+    const [key, label] = g.tools.find(t => t[0] === sel), R = RANGE[key], isEv = key === 'exposure';
+    holder.append(ruler({
+      label, min: R[0], max: R[1], value: A.doc.adj[key] || 0, zero: 0, step: isEv ? 0.01 : 1,
+      format: v => isEv ? (v > 0 ? '+' : '') + v.toFixed(2) : (v > 0 ? '+' : '') + Math.round(v),
+      onStart: begin, onInput: v => { A.doc.adj[key] = v; requestRender(); refreshDials(); }, onEnd: commit,
+      onReset: () => { begin(); delete A.doc.adj[key]; commit(); build(); refreshDials(); requestRender(); },
+    }));
+  };
+  const dials = g.tools.map(([key, label, ic]) => {
+    const d = dial(key, label, ic);
+    d.onclick = () => { sel = A.tool.adjust = key; haptic(); build(); refreshDials(); };
+    strip.append(d);
+    return [key, d];
+  });
+  const refreshDials = () => dials.forEach(([key, d]) => {
+    const R = RANGE[key], v = A.doc.adj[key] || 0;
+    setDial(d, v / (v < 0 ? -R[0] : R[1]), !!v);
+    d.classList.toggle('on', key === sel);
+  });
+  build(); refreshDials();
+  onRefresh(p, () => { build(); refreshDials(); });
+  body.append(holder, strip);
+  if (g.id === 'color' || g.id === 'light') {
+    // Save look button lives at the end of the strip
+    const save = el(`<button class="dial action"><span class="ring">${icon('save', 22)}</span><span class="lbl">Save Look</span></button>`);
+    save.onclick = saveMyLook;
+    strip.append(save);
+    if (g.id === 'light') {
+      const auto = el(`<button class="dial action"><span class="ring">${icon('wand', 22)}</span><span class="lbl">Auto</span></button>`);
+      auto.onclick = autoFix;
+      strip.prepend(auto);
+    }
+  }
+  requestAnimationFrame(() => { const on = strip.querySelector('.dial.on'); centerIn(on); });
+}
+
+function gradeUI(body, p) {
+  const wrap = el(`<div class="wheels"></div>`);
+  const W = A.doc.adj.wheels;
+  [['sh', 'Shadows'], ['mid', 'Midtones'], ['hi', 'Highlights']].forEach(([k, label]) => {
+    wrap.append(wheel({
+      label, value: W[k],
+      onStart: begin, onInput: v => { W[k] = v; requestRender(); }, onEnd: commit,
+    }));
+  });
+  const bal = ruler({
+    label: 'Balance', min: -100, max: 100, value: A.doc.adj.balance || 0, zero: 0, compact: true,
+    format: v => (v > 0 ? '+' : '') + Math.round(v),
+    onStart: begin, onInput: v => { A.doc.adj.balance = v; requestRender(); }, onEnd: commit,
+    onReset: () => { begin(); A.doc.adj.balance = 0; commit(); renderPanel(); requestRender(); },
+  });
+  onRefresh(p, () => renderPanel());
+  body.append(wrap, bal);
+}
+
+function hslUI(body, p) {
+  const dots = el(`<div class="bands"></div>`);
+  BANDS.forEach((b, i) => {
+    const d = el(`<button class="band ${i === A.band ? 'on' : ''}" style="--c:${BAND_COLORS[i]}" title="${b}"><i></i></button>`);
+    const touched = A.doc.adj.hsl[i].some(v => v);
+    d.classList.toggle('touched', touched);
+    d.onclick = () => { A.band = i; haptic(); renderPanel(); };
+    dots.append(d);
+  });
+  const vals = A.doc.adj.hsl[A.band];
+  const mk = (j, label, min, max) => ruler({
+    label, min, max, value: vals[j], zero: 0, compact: true, format: v => (v > 0 ? '+' : '') + Math.round(v),
+    onStart: begin, onInput: v => { vals[j] = v; requestRender(); }, onEnd: () => { commit(); dots.children[A.band].classList.toggle('touched', vals.some(x => x)); },
+    onReset: () => { begin(); vals[j] = 0; commit(); renderPanel(); requestRender(); },
+  });
+  body.append(dots, mk(0, 'Hue', -45, 45), mk(1, 'Saturation', -100, 100), mk(2, 'Luminance', -100, 100));
+  onRefresh(p, () => renderPanel());
+}
+
+/* Crop */
+function panelCrop(p) {
+  p._refresh = [];
+  const G = A.doc.geo;
+  const top = el(`<div class="tool-top"></div>`);
+  top.append(ruler({
+    label: 'Straighten', min: -45, max: 45, value: G.angle, zero: 0, step: 0.1, format: v => (v > 0 ? '+' : '') + v.toFixed(1) + '°',
+    onStart: begin, onInput: v => { G.angle = v; requestRender(); }, onEnd: () => { commit(); A.thumbsKey = ''; },
+    onReset: () => { begin(); G.angle = 0; commit(); renderPanel(); requestRender(); },
+  }));
+  const ratios = el(`<div class="chips scroller"></div>`);
+  RATIOS.forEach(r => {
+    const b = el(`<button class="chip ${G.ratio === r.id ? 'on' : ''}">${r.label}</button>`);
+    b.onclick = () => { begin(); G.ratio = r.id; G.cx = 0; G.cy = 0; G.zoom = 1; commit(); haptic(); renderPanel(); requestRender(); };
+    ratios.append(b);
+  });
+  const actions = el(`<div class="crop-actions">
+    <button class="gbtn" data-a="rot">${icon('rotate', 20)}<span>Rotate</span></button>
+    <button class="gbtn" data-a="flip">${icon('flip', 20)}<span>Flip</span></button>
+    <button class="gbtn" data-a="reset">${icon('reset', 20)}<span>Reset</span></button></div>`);
+  actions.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    begin();
+    if (a.dataset.a === 'rot') G.rot = (G.rot + 1) % 4;
+    if (a.dataset.a === 'flip') G.flip = !G.flip;
+    if (a.dataset.a === 'reset') Object.assign(G, emptyGeo());
+    commit(); haptic(); renderPanel(); requestRender();
+  });
+  p.append(top, ratios, actions);
+  onRefresh(p, () => renderPanel());
+}
+
+/* ───────── components ───────── */
+function centerIn(item) {
+  if (!item) return;
+  const sc = item.parentElement;
+  sc.scrollLeft = item.offsetLeft - sc.clientWidth / 2 + item.offsetWidth / 2;
+}
+function dial(key, label, ic) {
+  return el(`<button class="dial" data-key="${key}"><span class="ring"><svg class="arc" viewBox="0 0 56 56"><circle cx="28" cy="28" r="25.5" pathLength="100"/></svg>${icon(ic, 22)}</span><span class="lbl">${label}</span></button>`);
+}
+function setDial(d, frac, touched) {
+  const c = d.querySelector('.arc circle');
+  frac = clamp(frac, -1, 1);
+  c.style.strokeDasharray = `${Math.abs(frac) * 100} 100`;
+  c.style.transform = frac < 0 ? 'scaleX(-1)' : '';
+  c.style.opacity = Math.abs(frac) > 0.001 ? 1 : 0;
+  d.classList.toggle('touched', !!touched || Math.abs(frac) > 0.001);
+}
+
+/* iOS‑style scrubbing dial ruler */
+function ruler(o) {
+  const range = o.max - o.min, ppu = (o.compact ? 520 : 620) / range;
+  const step = o.step || 1;
+  const r = el(`<div class="ruler ${o.compact ? 'compact' : ''}">
+    <div class="r-head"><span class="r-label">${esc(o.label)}</span><span class="r-val"></span></div>
+    <div class="r-track"><div class="r-ticks"><i class="r-zero"></i></div><div class="r-needle"></div></div></div>`);
+  const ticks = r.querySelector('.r-ticks'), val = r.querySelector('.r-val'), track = r.querySelector('.r-track');
+  ticks.style.width = range * ppu + 'px';
+  r.querySelector('.r-zero').style.left = ((o.zero ?? 0) - o.min) * ppu + 'px';
+  let v = o.value;
+  const show = () => {
+    ticks.style.transform = `translateX(${-(v - o.min) * ppu}px)`;
+    val.textContent = o.format ? o.format(v) : v;
+    r.classList.toggle('changed', Math.abs(v - (o.zero ?? 0)) > step / 2);
+  };
+  show();
+  let sx = 0, sv = 0, id = null, moved = false, lastTap = 0, crossed = false;
+  track.addEventListener('pointerdown', e => {
+    id = e.pointerId; track.setPointerCapture(id); sx = e.clientX; sv = v; moved = false;
+    track.classList.add('active');
+  });
+  track.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    const dx = e.clientX - sx;
+    if (!moved && Math.abs(dx) < 3) return;
+    if (!moved) { moved = true; o.onStart && o.onStart(); }
+    let nv = clamp(sv - dx / ppu, o.min, o.max);
+    nv = Math.round(nv / step) * step;
+    const z = o.zero ?? 0;
+    if (Math.abs(nv - z) < range * 0.012) { if (!crossed) { haptic(8); crossed = true; } nv = z; } else crossed = false;
+    if (nv !== v) { v = nv; show(); o.onInput && o.onInput(v); }
+  });
+  const end = e => {
+    if (e.pointerId !== id) return;
+    id = null; track.classList.remove('active');
+    if (moved) o.onEnd && o.onEnd();
+    else {
+      const now = Date.now();
+      if (now - lastTap < 320) { // double tap resets
+        if (o.onReset) o.onReset();
+        else { o.onStart && o.onStart(); v = o.zero ?? 0; show(); o.onInput && o.onInput(v); o.onEnd && o.onEnd(); }
+        haptic(10);
+      }
+      lastTap = now;
+    }
+  };
+  track.addEventListener('pointerup', end);
+  track.addEventListener('pointercancel', end);
+  r.querySelector('.r-head').addEventListener('dblclick', () => o.onReset && o.onReset());
+  r.set = nv => { v = nv; show(); };
+  return r;
+}
+
+/* Colour wheel with a draggable puck (hue = angle, amount = distance) */
+function wheel(o) {
+  const w = el(`<div class="wheel"><div class="disc"><div class="puck"></div></div><span class="w-label">${esc(o.label)}</span></div>`);
+  const disc = w.querySelector('.disc'), puck = w.querySelector('.puck');
+  let v = { ...o.value };
+  const show = () => {
+    const a = (v.h * Math.PI) / 180, d = v.s / 100;
+    puck.style.left = 50 + Math.sin(a) * d * 46 + '%';
+    puck.style.top = 50 - Math.cos(a) * d * 46 + '%';
+    puck.style.background = v.s ? `hsl(${v.h} ${40 + v.s * 0.6}% 60%)` : '#fff';
+    w.classList.toggle('changed', v.s > 0.5);
+  };
+  show();
+  let id = null, lastTap = 0;
+  const set = e => {
+    const r = disc.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    const rad = r.width * 0.46, d = Math.min(1, Math.hypot(x, y) / rad);
+    let h = (Math.atan2(x, -y) * 180) / Math.PI; if (h < 0) h += 360;
+    v = { h: Math.round(h), s: Math.round(d * 100) };
+    show(); o.onInput(v);
+  };
+  disc.addEventListener('pointerdown', e => {
+    const now = Date.now();
+    if (now - lastTap < 300) { o.onStart(); v = { h: 0, s: 0 }; show(); o.onInput(v); o.onEnd(); lastTap = 0; haptic(10); return; }
+    lastTap = now;
+    id = e.pointerId; disc.setPointerCapture(id); o.onStart(); set(e); w.classList.add('active');
+  });
+  disc.addEventListener('pointermove', e => { if (e.pointerId === id) set(e); });
+  const end = e => { if (e.pointerId !== id) return; id = null; w.classList.remove('active'); o.onEnd(); };
+  disc.addEventListener('pointerup', end); disc.addEventListener('pointercancel', end);
+  return w;
+}
+
+/* ───────── sheets ───────── */
+function openSheet(content) {
+  const wrap = $('#sheet'), s = $('.sheet', wrap);
+  s.innerHTML = '<div class="grabber"></div>'; s.append(content);
+  wrap.hidden = false;
+  requestAnimationFrame(() => wrap.classList.add('on'));
+}
+function closeSheet() {
+  const wrap = $('#sheet');
+  wrap.classList.remove('on');
+  setTimeout(() => { if (!wrap.classList.contains('on')) wrap.hidden = true; }, 320);
+}
+
+/* ───────── save look / auto ───────── */
+function saveMyLook() {
+  const P = params();
+  if (isNeutral(P)) { toast('Make some changes first'); return; }
+  const base = findLook(A.doc.look);
+  const name = prompt('Name your look', base ? base.name + ' (mine)' : 'My Look');
+  if (!name) return;
+  const look = { id: 'my-' + Date.now().toString(36), name: name.slice(0, 32), c: 'mine', ref: 'Saved from ' + (A.doc.name || 'a photo'), baked: bakeLook(P) };
+  A.myLooks.push(look); Store.saveMyLooks(A.myLooks);
+  begin(); A.doc.look = look.id; A.doc.amount = 100; A.doc.adj = emptyAdj(); A.doc.fx = {}; commit();
+  A.collection = 'mine'; setTab('looks'); requestRender();
+  toast(`Saved “${look.name}” to My Looks`);
+}
+
+function autoFix() {
+  // Measure the ungraded proxy: exposure from median luma, white balance from near-neutral pixels.
+  const c = A.thumbSrc, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  const hist = new Uint32Array(256); let n = 0, rb = 0, gm = 0, nn = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255, y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    hist[Math.round(y * 255)]++; n++;
+    const s = Math.max(r, g, b) - Math.min(r, g, b);
+    if (s < 0.12 && y > 0.3 && y < 0.92) { rb += r - b; gm += (r + b) / 2 - g; nn++; }
+  }
+  const pct = q => { let k = 0; for (let i = 0; i < 256; i++) { k += hist[i]; if (k >= q * n) return i / 255; } return 1; };
+  const mid = pct(0.5), hi = pct(0.985), lo = pct(0.015);
+  begin();
+  const adj = A.doc.adj;
+  adj.exposure = +clamp(Math.log2(0.42 / Math.max(0.05, mid)) * 0.6, -1, 1).toFixed(2);
+  adj.highlights = Math.round(clamp((0.9 - hi) * 140 - 10, -45, 0));
+  adj.shadows = Math.round(clamp((0.1 - lo) * 160 + 8, 0, 35));
+  if (nn > n * 0.01) { adj.temp = Math.round(clamp(-(rb / nn) * 220, -25, 25)); adj.tint = Math.round(clamp(-(gm / nn) * 260, -15, 15)); }
+  adj.vibrance = Math.max(adj.vibrance || 0, 8);
+  commit(); haptic(12); renderPanel(); requestRender();
+  toast('Auto adjusted light and colour');
+}
+
+/* ───────── export ───────── */
+let exportBlob = null;
+function exportSheet() {
+  const g = mainGeometry();
+  const srcW = A.proxyFullW || 0;
+  const body = el(`<div class="export">
+    <div class="ex-head"><canvas class="ex-prev"></canvas><div><h3>Export</h3><p class="ex-dim"></p></div></div>
+    <div class="ex-group"><span>Size</span><div class="seg" data-k="size">
+      <button data-v="full" class="on">Full</button><button data-v="4k">4K</button><button data-v="2k">2K</button><button data-v="ig">Instagram</button></div></div>
+    <div class="ex-group"><span>Format</span><div class="seg" data-k="fmt">
+      <button data-v="jpeg" class="on">JPEG</button><button data-v="png">PNG</button></div></div>
+    <div class="ex-group" data-row="q"><span>Quality</span><div class="seg" data-k="q">
+      <button data-v="0.92" class="on">High</button><button data-v="0.98">Max</button><button data-v="0.82">Small</button></div></div>
+    <div class="ex-go"><button class="btn primary wide" id="exGo">${icon('download', 19)} <span>Export photo</span></button></div>
+    <div class="ex-done" hidden>
+      <button class="btn primary wide" id="exShare">${icon('share', 19)} <span>Share / Save to Photos</span></button>
+      <button class="btn glass wide" id="exSave">${icon('download', 19)} <span>Download file</span></button>
+    </div>
+    <p class="ex-foot">Graded from your original, at full quality, on this device.</p></div>`);
+  const opt = { size: 'full', fmt: 'jpeg', q: 0.92 };
+  const prev = body.querySelector('.ex-prev');
+  const k = 120 / Math.max(A.main.canvas.width, A.main.canvas.height);
+  prev.width = Math.round(A.main.canvas.width * k * 2); prev.height = Math.round(A.main.canvas.height * k * 2);
+  renderMain(); drawCover(prev, A.main.canvas);
+  const dimText = () => {
+    const d = exportDims(opt.size);
+    body.querySelector('.ex-dim').textContent = d ? `${d.w} × ${d.h} px · ${opt.fmt.toUpperCase()}` : '';
+  };
+  body.addEventListener('click', e => {
+    const b = e.target.closest('.seg button'); if (!b) return;
+    const seg = b.parentElement; seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    opt[seg.dataset.k] = seg.dataset.k === 'q' ? +b.dataset.v : b.dataset.v;
+    body.querySelector('[data-row="q"]').hidden = opt.fmt === 'png';
+    body.querySelector('.ex-go').hidden = false; body.querySelector('.ex-done').hidden = true; exportBlob = null;
+    dimText(); haptic();
+  });
+  body.querySelector('#exGo').onclick = async () => {
+    const btn = body.querySelector('#exGo'); btn.disabled = true; btn.querySelector('span').textContent = 'Rendering…';
+    try {
+      exportBlob = await renderExport(opt);
+      body.querySelector('.ex-go').hidden = true; body.querySelector('.ex-done').hidden = false;
+      const canShare = navigator.canShare && navigator.canShare({ files: [new File([exportBlob], 'x.jpg', { type: exportBlob.type })] });
+      body.querySelector('#exShare').hidden = !canShare;
+      haptic(15);
+    } catch (e) { toast(e.message || 'Export failed'); console.error(e); }
+    btn.disabled = false; btn.querySelector('span').textContent = 'Export photo';
+  };
+  const fname = () => `${(A.doc.name || 'chroma').replace(/[^\w\- ]+/g, '').trim() || 'chroma'}-${(findLook(A.doc.look) || { id: 'edit' }).id}.${opt.fmt === 'png' ? 'png' : 'jpg'}`;
+  body.querySelector('#exShare').onclick = async () => {
+    try { await navigator.share({ files: [new File([exportBlob], fname(), { type: exportBlob.type })] }); }
+    catch (e) { if (e.name !== 'AbortError') toast('Sharing failed, use Download instead'); }
+  };
+  body.querySelector('#exSave').onclick = () => {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(exportBlob); a.download = fname();
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    toast('Saved');
+  };
+  dimText();
+  openSheet(body);
+}
+
+const MAX_AREA = 16.7e6;
+function exportDims(size) {
+  const sw = A.fullW || A.proxy.width, sh = A.fullH || A.proxy.height;
+  const g = geometry(sw, sh, A.doc.geo, null);
+  let w = g.w, h = g.h;
+  const cap = { full: Infinity, '4k': 3840, '2k': 2048 }[size];
+  let k = 1;
+  if (size === 'ig') k = Math.min(1, 1080 / w, 1350 / h);
+  else k = Math.min(1, cap / Math.max(w, h));
+  k = Math.min(k, Math.sqrt(MAX_AREA / (w * h)));
+  return { w: Math.round(w * k), h: Math.round(h * k), long: Math.round(Math.max(w, h) * k) };
+}
+
+async function renderExport(opt) {
+  const img = await loadImage(A.file);
+  const canvas = document.createElement('canvas');
+  const R = new Renderer(canvas, { preserve: true });
+  try {
+    const src = scaled(img, R.maxTex, MAX_AREA);
+    R.setSource(src);
+    const d = exportDims(opt.size);
+    const g = geometry(R.srcW, R.srcH, A.doc.geo, d.long);
+    R.render(params(), g, { seed: A.doc.seed });
+    const type = opt.fmt === 'png' ? 'image/png' : 'image/jpeg';
+    const blob = await new Promise(res => canvas.toBlob(res, type, opt.q));
+    if (!blob) throw new Error('Your browser could not encode this size. Try 4K or 2K.');
+    return blob;
+  } finally { R.dispose(); }
+}
+
+/* ───────── stage gestures: pinch/pan/zoom · hold to compare · crop pan ───────── */
+function setupStage() {
+  const stage = $('#stage');
+  const pts = new Map();
+  let start = null, holdTimer = 0, lastTap = 0, cropStart = null;
+  const setCompare = on => { if (A.comparing !== on) { A.comparing = on; requestRender(); if (on) haptic(6); } };
+  stage.addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    stage.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) {
+      start = { x: e.clientX, y: e.clientY, vx: A.view.x, vy: A.view.y, moved: false, t: Date.now() };
+      if (A.tab === 'crop') { begin(); cropStart = { cx: A.doc.geo.cx, cy: A.doc.geo.cy }; }
+      else holdTimer = setTimeout(() => { if (!start.moved) setCompare(true); }, 220);
+    } else if (pts.size === 2) {
+      clearTimeout(holdTimer); setCompare(false);
+      const [a, b] = [...pts.values()];
+      start = { ...start, d: Math.hypot(a.x - b.x, a.y - b.y), z: A.view.z, gz: A.doc.geo.zoom, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, vx: A.view.x, vy: A.view.y, moved: true };
+      if (A.tab === 'crop') begin();
+    }
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId) || !start) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) {
+      const dx = e.clientX - start.x, dy = e.clientY - start.y;
+      if (Math.hypot(dx, dy) > 6) { start.moved = true; clearTimeout(holdTimer); }
+      if (!start.moved) return;
+      if (A.tab === 'crop') {
+        const g = A.geoCache, fw = $('#frame')._w || 1;
+        const pxPerScreen = g.cropW / fw;
+        const G = A.doc.geo;
+        G.cx = clamp(cropStart.cx - (g.mx ? (dx * pxPerScreen) / g.mx : 0), -1, 1);
+        G.cy = clamp(cropStart.cy - (g.my ? (dy * pxPerScreen) / g.my : 0), -1, 1);
+        requestRender();
+      } else if (A.view.z > 1) {
+        A.view.x = start.vx + dx; A.view.y = start.vy + dy; applyViewTransform();
+      }
+    } else if (pts.size === 2) {
+      const [a, b] = [...pts.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), k = d / start.d;
+      if (A.tab === 'crop') { A.doc.geo.zoom = clamp(start.gz * k, 1, 6); requestRender(); }
+      else {
+        A.view.z = clamp(start.z * k, 1, 8);
+        A.view.x = start.vx + ((a.x + b.x) / 2 - start.mx); A.view.y = start.vy + ((a.y + b.y) / 2 - start.my);
+        applyViewTransform();
+      }
+    }
+  });
+  const end = e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    clearTimeout(holdTimer);
+    if (pts.size === 0) {
+      setCompare(false);
+      if (A.tab === 'crop') { commit(); A.thumbsKey = ''; }
+      else {
+        if (start && !start.moved && Date.now() - start.t < 250) {
+          const now = Date.now();
+          if (now - lastTap < 300) { // double tap zoom toggle
+            if (A.view.z > 1) A.view = { z: 1, x: 0, y: 0 };
+            else {
+              const r = $('#stage').getBoundingClientRect();
+              A.view = { z: 2.5, x: -(e.clientX - r.left - r.width / 2) * 1.5, y: -(e.clientY - r.top - r.height / 2) * 1.5 };
+            }
+            $('#frame').classList.add('anim'); applyViewTransform(); setTimeout(() => $('#frame').classList.remove('anim'), 260);
+            lastTap = 0;
+          } else lastTap = now;
+        }
+        if (A.view.z <= 1.02) { A.view = { z: 1, x: 0, y: 0 }; applyViewTransform(); }
+      }
+      start = null;
+    } else if (pts.size === 1) {
+      const [p] = [...pts.values()];
+      start = { x: p.x, y: p.y, vx: A.view.x, vy: A.view.y, moved: true, t: 0 };
+      if (A.tab === 'crop') cropStart = { cx: A.doc.geo.cx, cy: A.doc.geo.cy };
+    }
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+  stage.addEventListener('wheel', e => {
+    e.preventDefault();
+    const k = Math.exp(-e.deltaY * 0.0015);
+    if (A.tab === 'crop') { begin(); A.doc.geo.zoom = clamp(A.doc.geo.zoom * k, 1, 6); commit(); requestRender(); return; }
+    A.view.z = clamp(A.view.z * k, 1, 8);
+    if (A.view.z === 1) { A.view.x = 0; A.view.y = 0; }
+    applyViewTransform();
+  }, { passive: false });
+  new ResizeObserver(() => A.geoCache && layoutFrame(A.geoCache.w, A.geoCache.h)).observe(stage);
+}
+
+/* ───────── boot ───────── */
+async function init() {
+  try {
+    A.main = new Renderer($('#view'));
+    A.thumbR = new Renderer(document.createElement('canvas'), { preserve: true });
+    A.heroR = new Renderer(document.createElement('canvas'), { preserve: true });
+  } catch (e) {
+    $('#fatal').hidden = false; $('#fatal p').textContent = e.message; return;
+  }
+  $('#view').addEventListener('webglcontextlost', e => { e.preventDefault(); toast('Graphics were reset, reopen the photo if it looks wrong'); });
+  A.myLooks = Store.myLooks();
+
+  $$('[data-icon]').forEach(n => { n.innerHTML = icon(n.dataset.icon, +n.dataset.size || 22); });
+
+  const file = $('#file');
+  const pick = () => { file.value = ''; file.click(); };
+  $('#openBtn').onclick = pick;
+  $('#sampleBtn').onclick = () => openSample($('#heroCard').dataset.look);
+  $('#heroCanvas').onclick = () => openSample($('#heroCard').dataset.look);
+  file.onchange = () => { const f = file.files && file.files[0]; if (f) openBlob(f, f.name); };
+
+  $('#backBtn').onclick = () => { scheduleSave(); showView('home'); };
+  $('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
+  $('#exportBtn').onclick = exportSheet;
+  const cmp = $('#cmpBtn');
+  let cmpT = 0, cmpHeld = false;
+  cmp.addEventListener('pointerdown', () => { cmpHeld = false; cmpT = setTimeout(() => { cmpHeld = true; A.comparing = true; requestRender(); }, 200); });
+  const cmpEnd = () => {
+    clearTimeout(cmpT);
+    if (cmpHeld) { A.comparing = false; } else { A.stickyCompare = !A.stickyCompare; cmp.classList.toggle('on', A.stickyCompare); }
+    requestRender(); haptic();
+  };
+  cmp.addEventListener('pointerup', cmpEnd); cmp.addEventListener('pointercancel', () => { clearTimeout(cmpT); A.comparing = false; requestRender(); });
+  $$('#tabs button').forEach(b => b.onclick = () => { if (A.tab !== b.dataset.tab) { haptic(); setTab(b.dataset.tab); } });
+  $('#sheet .scrim').onclick = closeSheet;
+  setupStage();
+
+  document.addEventListener('keydown', e => {
+    if (document.body.dataset.view !== 'editor' || e.target.matches('input,textarea')) return;
+    const mod = e.metaKey || e.ctrlKey;
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+    else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
+    else if (e.key === '\\' && !A.comparing) { A.comparing = true; requestRender(); }
+    else if (e.key === 'Escape') closeSheet();
+  });
+  document.addEventListener('keyup', e => { if (e.key === '\\') { A.comparing = false; requestRender(); } });
+
+  // drag & drop on desktop
+  document.addEventListener('dragover', e => e.preventDefault());
+  document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) openBlob(f, f.name); });
+
+  showView('home');
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/localhost|127\.0\.0\.1/.test(location.hostname)) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  // debug/testing hook
+  window.chroma = { A, openBlob, openSample, params, LOOKS, findLook, onDocChanged, setTab,
+    async openURL(url, look) { const b = await (await fetch(url)).blob(); await openBlob(b, 'Test'); if (look) { A.doc.look = look; onDocChanged(true); } } };
+}
+
+init();
+</script>
+</body>
+</html>
