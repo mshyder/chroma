@@ -435,7 +435,7 @@ const DEFAULTS = {
   temp: 0, tint: 0, vibrance: 0, saturation: 0, density: 0, hlDesat: 0, shDesat: 0, skin: 0, mono: 0,
   clarity: 0, sharpen: 0,
   // effects
-  halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, fringe: 0, letterbox: 0,
+  texture: 0, dehaze: 0, halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, fringe: 0, letterbox: 0,
 };
 
 // Ranges for clamping and for the UI.
@@ -444,11 +444,11 @@ const RANGE = {
   blacks: [-100, 100], fade: [0, 100], rolloff: [0, 100], temp: [-100, 100], tint: [-100, 100],
   vibrance: [-100, 100], saturation: [-100, 100], density: [0, 100], hlDesat: [0, 100], shDesat: [0, 100],
   skin: [0, 100], mono: [0, 100], clarity: [-100, 100], sharpen: [0, 100],
-  halation: [0, 100], bloom: [0, 100], mist: [0, 100], streak: [0, 100], grain: [0, 100], grainSize: [0, 100],
+  texture: [-100, 100], dehaze: [-100, 100], halation: [0, 100], bloom: [0, 100], mist: [0, 100], streak: [0, 100], grain: [0, 100], grainSize: [0, 100],
   vignette: [-100, 100], leak: [0, 100], fringe: [0, 100], letterbox: [0, 4],
 };
 
-const FX_KEYS = ['halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'fringe', 'letterbox'];
+const FX_KEYS = ['texture', 'dehaze', 'halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'fringe', 'letterbox'];
 const LETTERBOX = [0, 2.39, 2.0, 1.85, 1.66];
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -677,6 +677,8 @@ const COLLECTIONS = [
   { id: 'cinema', name: 'Cinema', blurb: 'Hollywood grading languages' },
   { id: 'film', name: 'Film', blurb: 'Analog stocks, emulated' },
   { id: 'creator', name: 'Creator', blurb: 'Signature creator styles' },
+  { id: 'postcards', name: 'Postcards', blurb: 'Earthy street documentary · after Irfan Junejo' },
+  { id: 'galli', name: 'Galli', blurb: 'Moody alleys, bold portraits · after Meeran Ali Khan' },
   { id: 'mood', name: 'Mood', blurb: 'Light, season and feeling' },
   { id: 'mono', name: 'Mono', blurb: 'Black & white, toned' },
 ];
@@ -877,6 +879,94 @@ const LOOKS = [
     bloom: 40, mist: 25, halation: 15, grain: 8,
   },
 
+  /* ───────────── POSTCARDS (studied from Irfan Junejo's street & travel frames) ─────────────
+   * Measured signature: whites held well below paper white (p99 ≈ 0.83–0.87 OKLab L), a tight but
+   * not crushed black, very low overall chroma with orange/brick kept rich, a warm olive-ochre cast
+   * in the neutrals, strong fine texture and a firm vignette. */
+  {
+    id: 'postcard', name: 'Postcard', c: 'postcards',
+    ref: 'Quiet street documentary, in the spirit of Irfan Junejo’s city walks',
+    note: 'Muted and honest. Colour drains out of greens, blues and concrete until only the warm accents speak (a red sign, an orange cone, skin). Whites are held down like a print, neutrals lean olive-ochre, and fine texture on asphalt and walls is lifted.',
+    contrast: 14, highlights: -28, shadows: 10, rolloff: 45, temp: 4, saturation: -38, density: 20, skin: 60, clarity: 10,
+    wheels: { sh: { h: 52, s: 12 }, mid: { h: 46, s: 12 }, hi: { h: 44, s: 10 } },
+    hsl: { orange: [0, 30, -2], red: [4, 28, -4], yellow: [-6, -35, -4], green: [-22, -60, -10], aqua: [-10, -55, -6], blue: [-8, -50, -8], purple: [0, -40, 0], magenta: [0, -30, 0] },
+    curves: { m: [[0, 0.025], [0.22, 0.2], [0.5, 0.5], [0.8, 0.77], [1, 0.87]] },
+    texture: 45, vignette: -30, grain: 10, grainSize: 30,
+  },
+  {
+    id: 'heatstroke', name: 'Heatstroke', c: 'postcards',
+    ref: 'Desert forts and dust, in the spirit of Irfan Junejo’s Sindh frames',
+    note: 'Sun-baked ochre. Stone and sand go deep honey-gold with dense, chocolate shadows; denim and sky are cooled and muted so the warmth owns the frame. Heavy texture brings out every brick and crack.',
+    contrast: 22, highlights: -32, shadows: -4, blacks: -18, rolloff: 40, temp: 14, saturation: -30, density: 36, skin: 55, clarity: 16,
+    wheels: { sh: { h: 32, s: 16 }, mid: { h: 40, s: 22 }, hi: { h: 50, s: 14 } },
+    hsl: { orange: [0, 8, -6], yellow: [-8, -12, -5], red: [0, 0, -6], green: [-30, -55, -10], aqua: [10, -38, -6], blue: [-6, -42, -10] },
+    curves: { m: [[0, 0.02], [0.2, 0.16], [0.5, 0.5], [0.8, 0.8], [1, 0.88]] },
+    texture: 55, dehaze: 10, vignette: -32, grain: 10, grainSize: 30,
+  },
+  {
+    id: 'fort-haze', name: 'Fort Haze', c: 'postcards',
+    ref: 'Pale skies over sandstone, in the spirit of Irfan Junejo’s ruin wides',
+    note: 'A bright, matte wide. The sky bleaches to a pale warm grey, stone stays sandy and textured, blacks lift into a soft matte and the corners fall away hard, pulling the eye to the people in the middle.',
+    contrast: 8, highlights: -42, shadows: 12, rolloff: 55, temp: 8, saturation: -6, hlDesat: 40, density: 20, skin: 55, clarity: 12,
+    wheels: { sh: { h: 30, s: 8 }, mid: { h: 32, s: 12 }, hi: { h: 45, s: 8 } },
+    hsl: { blue: [-10, -70, 10], aqua: [-10, -62, 6], green: [-25, -55, 0], orange: [0, 15, 0], yellow: [-6, -10, 0] },
+    curves: { m: [[0, 0.07], [0.25, 0.25], [0.75, 0.76], [1, 0.9]] },
+    texture: 35, vignette: -65, grain: 12, grainSize: 30,
+  },
+  {
+    id: 'androon', name: 'Androon', c: 'postcards',
+    ref: 'Old-city gates and brick, in the spirit of Irfan Junejo’s Lahore photowalks',
+    note: 'Rich terracotta against a deep, slightly teal sky. Brick and skin carry real colour, the haze is cut so the sky goes dense, greens are pushed out of the way and the whites stay soft and printed.',
+    contrast: 24, highlights: -38, shadows: 6, blacks: -10, rolloff: 55, temp: 6, vibrance: 10, saturation: -6, density: 30, skin: 65, clarity: 14,
+    wheels: { sh: { h: 28, s: 8 }, mid: { h: 30, s: 6 }, hi: { h: 40, s: 10 } },
+    hsl: { orange: [-3, 22, -4], red: [5, 10, -5], yellow: [-10, -15, 0], green: [-25, -50, -10], aqua: [12, -35, -12], blue: [-6, -15, -18] },
+    curves: { m: [[0, 0.02], [0.22, 0.19], [0.5, 0.5], [0.8, 0.79], [1, 0.86]] },
+    texture: 40, dehaze: 25, vignette: -22, grain: 8, grainSize: 30,
+  },
+
+  /* ───────────── GALLI (studied from Meeran Ali Khan's alleys, travel and portraits) ─────────────
+   * Measured signature: two modes. Moody frames sit extremely low-key (median OKLab L ≈ 0.17–0.23)
+   * with cyan-blue shadows, green-cyan highlights, warm brick kept and a very heavy vignette.
+   * Daylight portraits are vivid and crisp with deep blacks and mint-cyan highlights. */
+  {
+    id: 'galli-noir', name: 'Galli Noir', c: 'galli',
+    ref: 'Narrow alleys after dark, in the spirit of Meeran Ali Khan’s Lahore galiyaan',
+    note: 'Low-key and cinematic. The frame sinks into deep teal-black, highlights turn a cold green-cyan, and only the brick and a tail light keep their warmth. A heavy vignette and coarse grain make it feel like a film still.',
+    exposure: -0.15, contrast: 18, highlights: 0, shadows: -34, blacks: -8, fade: 6, saturation: -32, skin: 50, clarity: 8,
+    wheels: { sh: { h: 198, s: 18 }, mid: { h: 175, s: 12 }, hi: { h: 165, s: 26 } },
+    hsl: { orange: [0, 12, -8], red: [0, 8, -8], yellow: [10, -35, -10], green: [25, -40, -10], aqua: [0, -10, -5], blue: [-15, -20, -15] },
+    curves: { m: [[0, 0.035], [0.2, 0.08], [0.5, 0.33], [0.8, 0.8], [1, 0.96]] },
+    texture: 15, vignette: -80, grain: 28, grainSize: 45,
+  },
+  {
+    id: 'bosphorus', name: 'Bosphorus', c: 'galli',
+    ref: 'Old façades and mint skies, in the spirit of Meeran Ali Khan’s Istanbul frames',
+    note: 'A faded travel postcard. Skies turn pale mint, sunlit walls go salmon-peach, shadows drop into clean, neutral black and the corners close in. Surfaces are smoothed slightly for a softer, older feel.',
+    contrast: 22, highlights: -20, shadows: -8, blacks: -25, saturation: -38, skin: 55,
+    wheels: { sh: { h: 190, s: 4 }, mid: { h: 25, s: 10 }, hi: { h: 140, s: 28 } },
+    hsl: { orange: [0, 10, 0], red: [5, -5, -5], yellow: [10, -30, 0], green: [10, -35, 0], aqua: [-25, -30, 5], blue: [-30, -45, 5] },
+    curves: { m: [[0, 0.0], [0.2, 0.12], [0.5, 0.48], [0.8, 0.82], [1, 0.96]] },
+    texture: -40, mist: 8, vignette: -55, grain: 14, grainSize: 35,
+  },
+  {
+    id: 'punch', name: 'Punch', c: 'galli',
+    ref: 'Bold street portraits, in the spirit of Meeran Ali Khan’s wide-angle shoots',
+    note: 'Loud colour with control. Reds go deep crimson, walls get a yellow-olive bite, denim pops cyan, shadows open up like HDR and every texture is sharpened, while skin stays natural.',
+    contrast: 22, highlights: -35, shadows: 30, blacks: -28, vibrance: 30, saturation: 10, skin: 70, clarity: 25, sharpen: 15,
+    wheels: { sh: { h: 200, s: 6 }, hi: { h: 95, s: 8 } },
+    hsl: { red: [4, 25, -18], orange: [0, 10, -5], yellow: [12, 0, -5], green: [-10, -10, -5], aqua: [0, 15, 8], blue: [-5, 10, 0] },
+    texture: 55, dehaze: 22, vignette: -8,
+  },
+  {
+    id: 'clean-mint', name: 'Clean Mint', c: 'galli',
+    ref: 'Bright, crisp daylight, in the spirit of Meeran Ali Khan’s outdoor portraits',
+    note: 'Airy but punchy. Skies and backgrounds lift to a cool mint-white, blacks stay deep and inky with a blue undertone, greens fade to dry olive and blues get a clean, saturated kick.',
+    exposure: 0.15, contrast: 18, highlights: -10, shadows: 10, whites: 14, blacks: -36, temp: -8, vibrance: 12, saturation: -8, hlDesat: 45, skin: 70, clarity: 8,
+    wheels: { sh: { h: 220, s: 22 }, mid: { h: 185, s: 6 }, hi: { h: 152, s: 18 } },
+    hsl: { green: [-20, -35, 0], yellow: [-8, -25, 5], blue: [-12, 8, 6], aqua: [-12, -20, 10], orange: [0, 0, 4] },
+    texture: 30, vignette: -10,
+  },
+
   /* ───────────── MOOD ───────────── */
   {
     id: 'golden-hour', name: 'Golden Hour', c: 'mood',
@@ -965,6 +1055,8 @@ const LOOKS = [
 
 // Signature effects in the Effects tab
 const EFFECTS = [
+  { key: 'texture', label: 'Texture', icon: 'texture', tip: 'Fine surface detail. Minus smooths' },
+  { key: 'dehaze', label: 'Dehaze', icon: 'dehaze', tip: 'Cut haze, deepen skies. Minus adds atmosphere' },
   { key: 'halation', label: 'Halation', icon: 'halation', tip: 'Red film glow around lights' },
   { key: 'bloom', label: 'Bloom', icon: 'bloom', tip: 'Soft light spill from highlights' },
   { key: 'mist', label: 'Mist', icon: 'mist', tip: 'Black Pro‑Mist diffusion' },
@@ -1029,8 +1121,9 @@ void main(){
     vec2 off = vec2(i==0||i==2 ? -1.0 : 1.0, i<2 ? -1.0 : 1.0) * u_step * 0.5;
     acc += texture(u_src, (u_geo * vec3(v_uv + off, 1.0)).xy).rgb;
   }
-  float y = luma(s2l(acc*0.25));
-  o = vec4(vec3(pow(y, 1.0/2.2)), 1.0);
+  vec3 l = s2l(acc*0.25);
+  float y = luma(l), mn = min(l.r, min(l.g, l.b));
+  o = vec4(pow(y, 1.0/2.2), pow(mn, 1.0/2.2), 0.0, 1.0); // R: luma for clarity · G: dark channel for dehaze
 }`;
 
 const GLSL_BLUR = GLSL_COMMON + `
@@ -1082,7 +1175,7 @@ uniform vec2 u_outSize;
 uniform vec3 u_wb;
 uniform float u_exposure;
 uniform mat3 u_mixer;
-uniform float u_clarity, u_sharpen, u_rolloff;
+uniform float u_clarity, u_sharpen, u_rolloff, u_texture, u_texR, u_dehaze;
 uniform vec4 u_tone;      // highlights, shadows, whites, blacks (−1..1)
 uniform float u_contrast; // exponent
 uniform float u_fade;
@@ -1146,6 +1239,27 @@ void main(){
   vec3 v = texture(u_src, suv).rgb;
   if(u_neutral > 0.5){ o = vec4(v, 1.0); return; }
 
+  // ---- texture: band-pass detail (≈1–3 px at preview scale, frame-relative), skin-protected.
+  // Positive lifts fine surface grain (stone, asphalt, fabric); negative smooths it.
+  float texGain = 0.0;
+  if(u_texture != 0.0){
+    vec2 rx = (u_geo * vec3(u_texR/u_outSize.x, 0.0, 0.0)).xy;
+    vec2 ry = (u_geo * vec3(0.0, u_texR/u_outSize.y, 0.0)).xy;
+    vec2 qa = (rx + ry) * 1.5, qb = (rx - ry) * 1.5;
+    float nb = luma(s2l(texture(u_src, suv+rx).rgb)) + luma(s2l(texture(u_src, suv-rx).rgb))
+             + luma(s2l(texture(u_src, suv+ry).rgb)) + luma(s2l(texture(u_src, suv-ry).rgb))
+             + luma(s2l(texture(u_src, suv+qa).rgb)) + luma(s2l(texture(u_src, suv-qa).rgb))
+             + luma(s2l(texture(u_src, suv+qb).rgb)) + luma(s2l(texture(u_src, suv-qb).rgb));
+    vec3 l0 = s2l(clamp(v, 0.0, 1.0));
+    float y0 = luma(l0);
+    float dd = clamp(log2(y0 + 0.006) - log2(nb*0.125 + 0.006), -1.2, 1.2);
+    vec3 lb = lin2lab(l0);
+    float hb = degrees(atan(lb.z, lb.y)); if(hb < 0.0) hb += 360.0;
+    float protect = 1.0 - 0.75*skinMask(lb.x, length(lb.yz), hb);
+    float tone = smoothstep(0.0, 0.05, y0) * (1.0 - 0.6*smoothstep(0.55, 1.0, y0));
+    texGain = u_texture > 0.0 ? dd * u_texture * 1.25 * protect * tone : dd * u_texture * 0.9;
+  }
+
   // ---- sharpen (luma, at output-pixel scale)
   if(u_sharpen > 0.0){
     vec2 dx = (u_geo * vec3(1.0/u_outSize.x, 0.0, 0.0)).xy;
@@ -1158,6 +1272,25 @@ void main(){
   // ---- linear light: white balance, exposure, mixer
   vec3 lin = s2l(clamp(v, 0.0, 1.0)) * u_wb * exp2(u_exposure);
   lin = max(u_mixer * lin, 0.0);
+  if(texGain != 0.0) lin *= exp2(texGain);
+
+  // ---- dehaze (dark-channel style): estimate haze from the local dark channel and remove it,
+  // which deepens skies and restores colour in distance. Negative adds atmosphere instead.
+  if(u_dehaze != 0.0){
+    float dk = pow(texture(u_clar, v_uv).g, 2.2) * exp2(u_exposure);
+    float pm = min(lin.r, min(lin.g, lin.b));
+    dk = mix(dk, min(dk, pm), 0.7);
+    if(u_dehaze > 0.0){
+      float k = u_dehaze * 0.8;
+      float t = max(1.0 - k*dk, 0.3);
+      vec3 J = (lin - (1.0 - t)) / t;
+      J = 0.5*(J + sqrt(J*J + 0.0004));            // soft floor: no hard clipping in deep shadow
+      lin = mix(lin, J * (1.0 + 0.22*u_dehaze), smoothstep(0.0, 0.02, dk + 0.01));
+    } else {
+      float k = -u_dehaze;
+      lin = mix(lin, vec3(0.46) + lin*0.25, k*0.32);
+    }
+  }
 
   // ---- clarity (local contrast in log space, midtone-weighted)
   if(u_clarity != 0.0){
@@ -1315,7 +1448,9 @@ void main(){
     q.x *= mix(1.0, aspect, 0.25);
     float m = smoothstep(0.45, 1.55, length(q));
     m = m*m*(3.0-2.0*m);
-    if(u_vignette < 0.0) lin *= 1.0 + u_vignette * 0.85 * m;
+    // darkening grows faster than linear so heavy settings reach the deep, film-still falloff
+    // creators use, while small settings stay as gentle as before
+    if(u_vignette < 0.0){ float k = -u_vignette; lin *= mix(1.0 - 0.85*k*m, exp2(-m*(k*1.4 + k*k*3.0)), smoothstep(0.25, 0.75, k)); }
     else lin = mix(lin, vec3(1.0), u_vignette * 0.55 * m);
   }
 
@@ -1480,7 +1615,7 @@ class Renderer {
 
     // clarity map
     let clar = null;
-    if (!neutral && P.clarity) {
+    if (!neutral && (P.clarity || P.dehaze)) {
       const k = Math.min(1, 320 / long), cw = Math.max(2, Math.round(w * k)), ch = Math.max(2, Math.round(h * k));
       const A = this._target('clarA', cw, ch), B = this._target('clarB', cw, ch), s = 2.6 * (Math.max(cw, ch) / 320);
       this._pass('down', A, cw, ch, { u_src: this.src }, { u_geo: mat, u_step: [1 / cw, 1 / ch] });
@@ -1496,6 +1631,7 @@ class Renderer {
       u_geo: mat, u_outSize: [w, h], u_wb: wb, u_exposure: P.exposure,
       u_mixer: P.mixer ? new Float32Array([P.mixer[0][0], P.mixer[1][0], P.mixer[2][0], P.mixer[0][1], P.mixer[1][1], P.mixer[2][1], P.mixer[0][2], P.mixer[1][2], P.mixer[2][2]]) : new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
       u_clarity: P.clarity / 100, u_sharpen: P.sharpen / 100, u_rolloff: P.rolloff / 100,
+      u_texture: P.texture / 100, u_dehaze: P.dehaze / 100, u_texR: Math.max(1, long / 1000),
       u_tone: [P.highlights / 100, P.shadows / 100, P.whites / 100, P.blacks / 100],
       u_contrast: Math.exp((P.contrast / 100) * 0.85), u_fade: P.fade / 100,
       u_vib: P.vibrance / 100, u_sat: P.saturation / 100, u_density: P.density / 100,
@@ -1595,6 +1731,8 @@ const ICONS = {
   hlDesat: '<circle cx="12" cy="12" r="8"/><path d="M7 9h10M6 12.5h12" opacity=".5"/>',
   shDesat: '<circle cx="12" cy="12" r="8"/><path d="M6 12.5h12M7 16h10" opacity=".5"/>',
   // effects
+  texture: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M7 8l2-1.5M11.5 7.5l2 1M16 7l1.5 1.5M7.5 12.5l1.5 1M12 12l1.5-1.5M15.5 13l2 .5M7 17l2-1M12 16.5l1.5 1M16 16.5l1.5-1"/>',
+  dehaze: '<circle cx="12" cy="10" r="4"/><path d="M12 2.5v1.5M4.5 10H3M21 10h-1.5M6.6 4.6l1 1M17.4 4.6l-1 1"/><path d="M4 17h16M7 20.5h10" opacity=".45"/>',
   halation: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.5" opacity=".55"/><circle cx="12" cy="12" r="9.5" opacity=".25"/>',
   bloom: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" opacity=".6"/><circle cx="12" cy="12" r="8" opacity=".25"/>',
   mist: '<path d="M7 17.5h10a4 4 0 00.5-8 5.5 5.5 0 00-10.6 1.5A3.3 3.3 0 007 17.5z"/><path d="M4 21h16" opacity=".5"/>',

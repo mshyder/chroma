@@ -1,5 +1,5 @@
 // Chroma offline cache. Build stamps the version so updates replace old caches.
-const CACHE = 'chroma-b3fe741638';
+const CACHE = 'chroma-6acab6d14f';
 const ASSETS = ['./', 'index.html', 'sample.jpg', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => (n.startsWith('chroma-') || n.startsWith('hydrix-')) && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
