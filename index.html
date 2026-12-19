@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Hydrix — cinematic colour grading for your photos. Film stocks, Hollywood grades and creator looks, processed entirely on your phone.">
+<meta name="description" content="Chroma — cinematic colour grading for your photos. Film stocks, Hollywood grades and creator looks, processed entirely on your phone.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Hydrix">
+<meta name="apple-mobile-web-app-title" content="Chroma">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>Hydrix</title>
-<style>/* Hydrix — visual design. Dark, photo-first, liquid-glass chrome. */
+<title>Chroma</title>
+<style>/* Chroma — visual design. Dark, photo-first, liquid-glass chrome. */
 :root {
   --bg: #000;
   --text: #f5f5f7;
@@ -85,11 +85,11 @@ button:disabled { opacity: 0.32; cursor: default; }
 }
 .home-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 0; }
 .brand { display: flex; align-items: center; gap: 10px; }
-.mark img { display: block; width: 100%; height: 100%; }
 .brand h1 { margin: 0; font-size: 34px; font-weight: 800; letter-spacing: -0.03em; }
 .mark {
-  width: 38px; height: 38px; border-radius: 11px; display: block; overflow: hidden; background: #080706;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.12);
+  width: 30px; height: 30px; border-radius: 50%;
+  background: conic-gradient(from 210deg, #19c6c6, #2a7bff, #9b5cff, #ff4f8b, #ff8a3d, #ffc94d, #19c6c6);
+  box-shadow: inset 0 0 0 7px #000, 0 0 18px rgba(255, 160, 80, 0.35);
 }
 .tagline { margin: 4px 20px 18px; color: var(--text2); font-size: 16px; }
 .hero {
@@ -355,7 +355,7 @@ body[data-tab="crop"] #stage { cursor: move; }
 <!-- HOME -->
 <main id="home" class="view">
   <header class="home-head">
-    <div class="brand"><span class="mark"><img src="data:image/png;base64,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" alt=""></span><h1>Hydrix</h1></div>
+    <div class="brand"><span class="mark"></span><h1>Chroma</h1></div>
     <button class="gbtn round glass" id="openBtnTop" aria-label="Open photo" onclick="document.getElementById('openBtn').click()"><i data-icon="plus"></i></button>
   </header>
   <p class="tagline">Grade your photos like a film colorist.</p>
@@ -416,13 +416,13 @@ body[data-tab="crop"] #stage { cursor: move; }
 <div id="sheet" class="sheet-wrap" hidden><div class="scrim"></div><div class="sheet glass"></div></div>
 <div id="toast" class="glass"></div>
 <div id="loading"><div class="spinner"></div></div>
-<div id="fatal" hidden><h2>Hydrix can’t start</h2><p></p></div>
+<div id="fatal" hidden><h2>Chroma can’t start</h2><p></p></div>
 <input type="file" id="file" accept="image/*" hidden>
 
 <script>'use strict';
 const SAMPLE_URL = "sample.jpg";
 // ── params.js
-/* Hydrix — parameter model.
+/* Chroma — parameter model.
  * A look is a sparse recipe. The effective edit is:
  *   neutral + intensity × (look − neutral) + your adjustments (deltas) ; effects can be overridden absolutely.
  */
@@ -667,7 +667,7 @@ if (typeof module !== 'undefined') module.exports = { DEFAULTS, RANGE, BANDS, re
 
 ;
 // ── presets.js
-/* Hydrix — the look library.
+/* Chroma — the look library.
  * 29 looks in 5 collections. Each one is meant to move a photo somewhere distinctly different.
  * hsl: { band: [hue° shift, saturation %, luminance] } · wheels: { sh|mid|hi|global: { h: hue°, s: 0–100 } }
  * curves: { m|r|g|b: [[x,y],…] } in 0–1
@@ -987,12 +987,12 @@ const ADJUST_GROUPS = [
     ['density', 'Density', 'density'], ['skin', 'Skin Protect', 'skin'], ['mono', 'B&W', 'mono']] },
   { id: 'grade', name: 'Grade' },
   { id: 'hsl', name: 'HSL' },
-  { id: 'detail', name: 'Detail', tools: [['clarity', 'Clarity', 'clarity'], ['sharpen', 'Sharpen', 'sharpen'], ['hlDesat', 'Highlight Hydrix', 'hlDesat'], ['shDesat', 'Shadow Hydrix', 'shDesat']] },
+  { id: 'detail', name: 'Detail', tools: [['clarity', 'Clarity', 'clarity'], ['sharpen', 'Sharpen', 'sharpen'], ['hlDesat', 'Highlight Chroma', 'hlDesat'], ['shDesat', 'Shadow Chroma', 'shDesat']] },
 ];
 
 ;
 // ── shaders.js
-/* Hydrix — GLSL programs (WebGL 2).
+/* Chroma — GLSL programs (WebGL 2).
  * Pipeline: [down → blur] clarity map · grade · [extract → blur ×2 · streak] glow maps · finish
  */
 
@@ -1344,7 +1344,7 @@ void main(){
 
 ;
 // ── renderer.js
-/* Hydrix — WebGL 2 renderer. One instance per canvas. */
+/* Chroma — WebGL 2 renderer. One instance per canvas. */
 
 class Renderer {
   constructor(canvas, opts = {}) {
@@ -1353,7 +1353,7 @@ class Renderer {
       alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false,
       preserveDrawingBuffer: !!opts.preserve, powerPreference: 'high-performance',
     });
-    if (!gl) throw new Error('This device does not support WebGL 2, which Hydrix needs to grade photos.');
+    if (!gl) throw new Error('This device does not support WebGL 2, which Chroma needs to grade photos.');
     this.gl = gl;
     this.half = !!gl.getExtension('EXT_color_buffer_float');
     this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
@@ -1548,7 +1548,7 @@ class Renderer {
 
 ;
 // ── icons.js
-/* Hydrix — line icons (24×24, stroke = currentColor). */
+/* Chroma — line icons (24×24, stroke = currentColor). */
 const ICONS = {
   back: '<path d="M15 5l-7 7 7 7"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -1613,7 +1613,7 @@ function icon(name, size = 22, extra = '') {
 
 ;
 // ── store.js
-/* Hydrix — local storage: projects in IndexedDB, custom looks in localStorage. Nothing leaves the device. */
+/* Chroma — local storage: projects in IndexedDB, custom looks in localStorage. Nothing leaves the device. */
 const Store = {
   _db: null,
   open() {
@@ -1657,7 +1657,7 @@ const Store = {
 
 ;
 // ── app.js
-/* Hydrix — application shell: home, editor, gestures, panels, export. */
+/* Chroma — application shell: home, editor, gestures, panels, export. */
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
@@ -2416,7 +2416,7 @@ function exportSheet() {
     } catch (e) { toast(e.message || 'Export failed'); console.error(e); }
     btn.disabled = false; btn.querySelector('span').textContent = 'Export photo';
   };
-  const fname = () => `${(A.doc.name || 'hydrix').replace(/[^\w\- ]+/g, '').trim() || 'hydrix'}-${(findLook(A.doc.look) || { id: 'edit' }).id}.${opt.fmt === 'png' ? 'png' : 'jpg'}`;
+  const fname = () => `${(A.doc.name || 'chroma').replace(/[^\w\- ]+/g, '').trim() || 'chroma'}-${(findLook(A.doc.look) || { id: 'edit' }).id}.${opt.fmt === 'png' ? 'png' : 'jpg'}`;
   body.querySelector('#exShare').onclick = async () => {
     try { await navigator.share({ files: [new File([exportBlob], fname(), { type: exportBlob.type })] }); }
     catch (e) { if (e.name !== 'AbortError') toast('Sharing failed, use Download instead'); }
@@ -2607,7 +2607,7 @@ async function init() {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   // debug/testing hook
-  window.hydrix = { A, openBlob, openSample, params, LOOKS, findLook, onDocChanged, setTab,
+  window.chroma = { A, openBlob, openSample, params, LOOKS, findLook, onDocChanged, setTab,
     async openURL(url, look) { const b = await (await fetch(url)).blob(); await openBlob(b, 'Test'); if (look) { A.doc.look = look; onDocChanged(true); } } };
 }
 
