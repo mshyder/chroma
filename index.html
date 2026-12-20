@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no, interactive-widget=resizes-content">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Chroma — cinematic colour grading for your photos. Film stocks, Hollywood grades and creator looks, processed entirely on your phone.">
@@ -167,11 +167,11 @@ body[data-tab="crop"] #stage { cursor: move; }
 }
 #panel { min-height: 192px; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
 .tabs {
-  position: relative; display: grid; grid-template-columns: repeat(5, 1fr);
+  position: relative; display: grid; grid-template-columns: repeat(6, 1fr);
   margin: 6px 8px 8px; padding: 4px; border-radius: 99px; background: rgba(0, 0, 0, 0.28);
 }
 .tabs .pill {
-  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 5); border-radius: 99px;
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 6); border-radius: 99px;
   background: rgba(255, 255, 255, 0.15); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 2px 10px rgba(0,0,0,0.25);
   transition: transform 0.45s var(--spring);
 }
@@ -185,7 +185,7 @@ body[data-tab="crop"] #stage { cursor: move; }
 /* text */
 #textc { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
 #textc[hidden] { display: none; }
-body[data-tab="text"] #stage { cursor: default; }
+body[data-tab="text"] #stage, body[data-tab="cut"] #stage { cursor: default; }
 .text-top { min-height: 0; }
 .tstyles { padding-top: 2px; }
 .tstyle .thumb { height: 66px; }
@@ -399,6 +399,27 @@ body[data-tab="text"] #stage { cursor: default; }
 .crop-modes { margin: 10px 16px 0; }
 .crop-modes button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; position: relative; }
 .crop-modes button.set::after { content: ''; position: absolute; top: 5px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent, #ffc94d); }
+
+/* cutout */
+.bg-row { padding: 8px 12px; }
+.chip .dflt { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); vertical-align: middle; margin-left: 4px; }
+
+/* touch screens: larger targets, no long-press callouts */
+@media (pointer: coarse) {
+  .r-track { height: 46px; }
+  .r-ticks { top: 15px; }
+  .chip { padding: 9px 15px; }
+  .text-actions .gbtn { height: 42px; }
+  .text-actions .gbtn.icon-only { width: 42px; }
+  .tabs button { padding: 8px 0 7px; }
+  button, .look, .chip { touch-action: manipulation; }
+}
+img, canvas { -webkit-user-drag: none; user-select: none; }
+.home-head .install { height: 38px; padding: 0 14px; font-size: 14px; margin-left: auto; margin-right: 8px; }
+/* Android: lighter glass blur, it is costly on many GPUs */
+body.android .glass { -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
+body.android #ambient { filter: blur(44px) saturate(1.4); }
+body.android #textEdit { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
 </style>
 </head>
 <body data-view="home">
@@ -407,6 +428,7 @@ body[data-tab="text"] #stage { cursor: default; }
 <main id="home" class="view">
   <header class="home-head">
     <div class="brand"><span class="mark"></span><h1>Chroma</h1></div>
+    <button class="gbtn glass install" id="installBtn" hidden><i data-icon="download" data-size="18"></i><span>Install</span></button>
     <button class="gbtn round glass" id="openBtnTop" aria-label="Open photo" onclick="document.getElementById('openBtn').click()"><i data-icon="plus"></i></button>
   </header>
   <p class="tagline">Grade your photos like a film colorist.</p>
@@ -462,6 +484,7 @@ body[data-tab="text"] #stage { cursor: default; }
       <button data-tab="fx"><i data-icon="fx"></i><span>Effects</span></button>
       <button data-tab="adjust"><i data-icon="adjust"></i><span>Adjust</span></button>
       <button data-tab="text"><i data-icon="text"></i><span>Text</span></button>
+      <button data-tab="cut"><i data-icon="cutout"></i><span>Cutout</span></button>
       <button data-tab="crop"><i data-icon="crop"></i><span>Crop</span></button>
     </nav>
   </div>
@@ -1286,6 +1309,26 @@ const LOOKS = [
     grain: 20, vignette: -15,
   },
 ];
+
+/* Opening intensity per look: where each one looks finished but natural on a typical photo.
+ * Punchy colour looks open lower, gentle film stocks higher, transformative looks (day for night, infrared) high
+ * enough that the idea still reads, and B&W stays fully monochrome. The slider runs 0–120 from there. */
+const DEFAULT_AMOUNT = {
+  blockbuster: 70, 'desert-epic': 75, 'neo-noir': 75, 'neon-nights': 70, 'pastel-symmetry': 75, 'bleach-bypass': 70, 'miami-blue': 70, 'day-for-night': 85,
+  'portrait-400': 80, 'pro-mint': 80, 'tungsten-800': 75, 'gold-200': 75, 'slide-e100': 65, 'print-2383': 70, 'chrome-classic': 75,
+  'karachi-film': 75, 'moody-explorer': 70, 'clean-airy': 80, paradise: 60, 'fairy-lights': 75,
+  postcard: 70, heatstroke: 70, 'fort-haze': 70, androon: 70,
+  'galli-noir': 70, bosphorus: 70, punch: 60, 'clean-mint': 75,
+  badshahi: 75, kashi: 60, 'shahi-qila': 70, saddar: 75, isfahan: 65, 'pink-city': 75, portland: 75, 'minar-nights': 70,
+  'shab-e-noor': 75, gawalmandi: 70, 'wet-pavement': 70, barsaat: 75, 'kali-ghata': 70, 'bheegi-shaam': 75,
+  'golden-hour': 65, 'nordic-fog': 75, monsoon: 75, 'autumn-ember': 70, 'faded-memory': 75, 'crimson-ir': 85,
+};
+const MAX_AMOUNT = 120;
+function defaultAmount(look) {
+  if (!look) return 100;
+  if (look.baked || look.c === 'mono') return 100;
+  return DEFAULT_AMOUNT[look.id] ?? 75;
+}
 
 // Signature effects in the Effects tab
 const EFFECTS = [
@@ -2148,15 +2191,20 @@ function composeText(ctx, W, H, o) {
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   if (o.base) ctx.drawImage(o.base, 0, 0, W, H);
+  const layers = o.layers || [];
   const hasCut = !!(o.cutout || o.mask);
-  const behind = o.layers.filter(l => l.behind && hasCut), front = o.layers.filter(l => !(l.behind && hasCut));
+  const paper = !!(o.cut && o.field && hasCut);
+  const behind = layers.filter(l => l.behind && hasCut), front = layers.filter(l => !(l.behind && hasCut));
   const env = { W, H, boxes: o.boxes, blurCache: null };
+  // the subject is lifted from the graded photo before any backdrop changes the canvas
+  let S = null;
+  const cached = paper && o.cacheKey && cutCache.frKey === `${o.cacheKey}|${W}x${H}|${o.field.id}|${JSON.stringify(o.cut)}`;
+  if ((behind.length || paper) && !cached) S = o.cutout || makeCutout(o.base || ctx.canvas, o.mask, W, H);
+  if (paper) drawCut(ctx, W, H, o, S, 'bg');
   behind.forEach(L => drawLayer(ctx, L, env));
-  if (behind.length) {
-    const S = o.cutout || makeCutout(o.base, o.mask, W, H);
-    ctx.drawImage(S, 0, 0, W, H);
-    if (!o.cutout) S.width = 0;
-  }
+  if (paper) drawCut(ctx, W, H, o, S, 'front');
+  else if (behind.length) ctx.drawImage(S, 0, 0, W, H);
+  if (S && !o.cutout) S.width = 0;
   env.blurCache = null;
   front.forEach(L => drawLayer(ctx, L, env));
   if (o.guides) drawGuides(ctx, W, H, o.guides);
@@ -2414,6 +2462,365 @@ const Subject = {
 };
 
 ;
+// ── cutout.js
+/* Chroma — paper cutout styles for the subject.
+ * Sticker, torn paper, layered paper, newsprint collage, scrapbook, pop-out, riso and cut-line.
+ * All Canvas 2D: a distance field of the subject mask gives clean outlines of any width, and a little
+ * noise on that field gives torn or hand-cut edges. Shapes are made at field resolution and scaled up. */
+
+const CUT_STYLES = [
+  { id: 'sticker', name: 'Sticker', tip: 'Thick white die-cut border and a soft shadow, the peel-off sticker look', border: 0.024, bg: 'photo', color: '#ffffff' },
+  { id: 'torn', name: 'Torn Paper', tip: 'Ripped out of paper with a fibrous edge, colour subject over black and white', border: 0.026, bg: 'mono', color: '#fbf8f1' },
+  { id: 'stack', name: 'Paper Stack', tip: 'Three layers of cut paper around the subject, like paper-craft art', border: 0.016, bg: 'dim', color: '#e8533f' },
+  { id: 'newsprint', name: 'Newsprint', tip: 'Colour cutout taped over a halftone newspaper print', border: 0.014, bg: 'halftone', color: '#ffffff' },
+  { id: 'scrapbook', name: 'Scrapbook', tip: 'Hand-cut edge, taped onto cream paper', border: 0.017, bg: 'paper', color: '#ffffff' },
+  { id: 'pop', name: 'Pop Out', tip: 'Thin white edge and a hard offset shadow, retro poster style', border: 0.009, bg: 'dim', color: '#ffc94d' },
+  { id: 'riso', name: 'Riso', tip: 'Two-ink duotone print with an off-register ink outline', border: 0.013, bg: 'duotone', color: '#ff48b0' },
+  { id: 'cutline', name: 'Cut Line', tip: 'White border and a dashed cut-here line around it', border: 0.018, bg: 'photo', color: '#ffffff' },
+];
+const CUT_BGS = [
+  { id: 'photo', name: 'Photo' }, { id: 'dim', name: 'Dim' }, { id: 'mono', name: 'B&W' }, { id: 'blur', name: 'Blur' },
+  { id: 'paper', name: 'Paper' }, { id: 'halftone', name: 'Halftone' }, { id: 'duotone', name: 'Duotone' },
+];
+const CUT_COLORS = ['#ffffff', '#fbf3e4', '#ffc94d', '#e8533f', '#ff48b0', '#3d7bf0', '#2bb673', '#16161a'];
+const cutStyle = id => CUT_STYLES.find(s => s.id === id) || CUT_STYLES[0];
+function cutSpec(c) {
+  const st = cutStyle(c.style);
+  return { st, id: st.id, border: st.border * ((c.size ?? 100) / 100), bg: c.bg || st.bg, color: c.color || st.color };
+}
+
+/* ---------- distance field ---------- */
+function edt1d(f, n, d, v, z) {
+  let k = 0; v[0] = 0; z[0] = -1e20; z[1] = 1e20;
+  for (let q = 1; q < n; q++) {
+    let s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]);
+    while (s <= z[k]) { k--; s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); }
+    k++; v[k] = q; z[k] = s; z[k + 1] = 1e20;
+  }
+  k = 0;
+  for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; const r = q - v[k]; d[q] = r * r + f[v[k]]; }
+}
+// Distance (in field pixels) from every pixel to the subject. maxLong caps the field size.
+function buildField(mask, maxLong) {
+  const k = Math.min(2, maxLong / Math.max(mask.width, mask.height));
+  const w = Math.max(8, Math.round(mask.width * k)), h = Math.max(8, Math.round(mask.height * k));
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high'; x.drawImage(mask, 0, 0, w, h);
+  const a = x.getImageData(0, 0, w, h).data;
+  const g = new Float64Array(w * h);
+  let x0 = w, y0 = h, x1 = -1, y1 = -1, area = 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const on = a[(j * w + i) * 4 + 3] >= 128;
+    g[j * w + i] = on ? 0 : 1e20;
+    if (on) { area++; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; }
+  }
+  const n = Math.max(w, h), f = new Float64Array(n), d = new Float64Array(n), v = new Int32Array(n), z = new Float64Array(n + 1);
+  for (let i = 0; i < w; i++) {
+    for (let j = 0; j < h; j++) f[j] = g[j * w + i];
+    edt1d(f, h, d, v, z);
+    for (let j = 0; j < h; j++) g[j * w + i] = d[j];
+  }
+  for (let j = 0; j < h; j++) {
+    const o = j * w;
+    for (let i = 0; i < w; i++) f[i] = g[o + i];
+    edt1d(f, w, d, v, z);
+    for (let i = 0; i < w; i++) g[o + i] = d[i];
+  }
+  const dist = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) dist[i] = g[i] > 0 ? Math.sqrt(g[i]) - 0.5 : 0;
+  return { w, h, d: dist, unit: Math.min(w, h), long: Math.max(w, h), area, bbox: area ? { x0: x0 / w, y0: y0 / h, x1: (x1 + 1) / w, y1: (y1 + 1) / h } : null, id: Math.random() };
+}
+// Placeholder figure so style cards can show the idea before a subject is picked.
+function silhouetteMask(w, h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), m = Math.min(w, h);
+  x.fillStyle = '#fff';
+  x.beginPath(); x.arc(w * 0.5, h * 0.36, m * 0.15, 0, Math.PI * 2); x.fill();
+  x.beginPath(); x.ellipse(w * 0.5, h * 0.86, m * 0.3, h * 0.34, 0, 0, Math.PI * 2); x.fill();
+  return c;
+}
+
+/* ---------- noise ---------- */
+function hash2(x, y, s) {
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 982451653)) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967295;
+}
+function vnoise(x, y, s) {
+  const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash2(xi, yi, s), b = hash2(xi + 1, yi, s), c = hash2(xi, yi + 1, s), d = hash2(xi + 1, yi + 1, s);
+  return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+}
+const fbm = (x, y, s) => 0.55 * vnoise(x, y, s) + 0.3 * vnoise(x * 2.1, y * 2.1, s + 7) + 0.15 * vnoise(x * 4.3, y * 4.3, s + 13);
+
+/* ---------- shapes ---------- */
+function cutRGB(hex) { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+// Everything within distance t of the subject, filled with colour. o.wob: low-frequency wobble (hand cut),
+// o.tear: ragged torn edge, o.grain: paper texture, o.alpha: overall opacity.
+function shape(F, t, color, o = {}) {
+  const { w, h, d } = F, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(w, h), px = img.data;
+  const [r, g, b] = cutRGB(color), A = (o.alpha ?? 1) * 255;
+  const wob = (o.wob || 0) * t, tear = (o.tear || 0) * t, reach = t + wob + tear * 1.6 + 2;
+  const s1 = 30 / F.long, s2 = 260 / F.long, s3 = 900 / F.long, seed = o.seed || 1;
+  const gr = o.grain || 0;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = j * w + i, dk = d[k];
+    if (dk > reach) continue;
+    let tt = t;
+    if (dk > t - wob - tear * 1.6 - 2) {
+      if (wob) tt += wob * fbm(i * s1, j * s1, seed);
+      if (tear) tt += tear * (0.55 * fbm(i * s1 * 1.7, j * s1 * 1.7, seed + 3) + 0.45 * Math.abs(vnoise(i * s2, j * s2, seed + 5)) + 0.25 * vnoise(i * s3, j * s3, seed + 9));
+    }
+    let a = tt - dk + 0.5; if (a <= 0) continue; if (a > 1) a = 1;
+    const q = k * 4, n = gr ? (hash2(i, j, 17) - 0.5) * gr : 0;
+    px[q] = r + n; px[q + 1] = g + n; px[q + 2] = b + n; px[q + 3] = a * A;
+  }
+  ctx.putImageData(img, 0, 0);
+  return c;
+}
+function withShadow(ctx, img, W, H, blur, ox, oy, color) {
+  ctx.save();
+  ctx.shadowColor = color; ctx.shadowBlur = blur; ctx.shadowOffsetX = ox; ctx.shadowOffsetY = oy;
+  ctx.drawImage(img, 0, 0, W, H);
+  ctx.restore();
+}
+function tinted(img, color) {
+  const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+function hueShift(hex, deg, light) {
+  let [r, g, b] = cutRGB(hex).map(v => v / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, dd = mx - mn;
+  let hh = 0, s = 0;
+  if (dd) {
+    s = dd / (1 - Math.abs(2 * l - 1));
+    hh = mx === r ? ((g - b) / dd) % 6 : mx === g ? (b - r) / dd + 2 : (r - g) / dd + 4; hh *= 60;
+  }
+  return `hsl(${(hh + deg + 360) % 360}, ${Math.round(s * 100)}%, ${Math.round(Math.min(0.92, l + (light || 0)) * 100)}%)`;
+}
+
+/* ---------- contour (for the dashed cut line) ---------- */
+function contours(F, t) {
+  const { w, h, d } = F, adj = new Map(), pt = new Map();
+  const link = (e1, p1, e2, p2) => {
+    pt.set(e1, p1); pt.set(e2, p2);
+    (adj.get(e1) || adj.set(e1, []).get(e1)).push(e2);
+    (adj.get(e2) || adj.set(e2, []).get(e2)).push(e1);
+  };
+  for (let y = 0; y < h - 1; y++) for (let x = 0; x < w - 1; x++) {
+    const a = t - d[y * w + x], b = t - d[y * w + x + 1], c = t - d[(y + 1) * w + x + 1], e = t - d[(y + 1) * w + x];
+    const idx = (a > 0 ? 8 : 0) | (b > 0 ? 4 : 0) | (c > 0 ? 2 : 0) | (e > 0 ? 1 : 0);
+    if (idx === 0 || idx === 15) continue;
+    const E = [];
+    if ((a > 0) !== (b > 0)) E.push([2 * (y * w + x), [x + a / (a - b), y]]);
+    if ((b > 0) !== (c > 0)) E.push([2 * (y * w + x + 1) + 1, [x + 1, y + b / (b - c)]]);
+    if ((e > 0) !== (c > 0)) E.push([2 * ((y + 1) * w + x), [x + e / (e - c), y + 1]]);
+    if ((a > 0) !== (e > 0)) E.push([2 * (y * w + x) + 1, [x, y + a / (a - e)]]);
+    if (E.length === 2) link(E[0][0], E[0][1], E[1][0], E[1][1]);
+    else if (E.length === 4) {
+      const [T, R, B, L] = E, mid = (a + b + c + e) / 4;
+      if ((a > 0) === (mid > 0)) { link(T[0], T[1], R[0], R[1]); link(B[0], B[1], L[0], L[1]); }
+      else { link(T[0], T[1], L[0], L[1]); link(B[0], B[1], R[0], R[1]); }
+    }
+  }
+  const seen = new Set(), lines = [];
+  const walk = (from, prev) => {
+    const out = []; let cur = from, p = prev;
+    while (cur != null && !seen.has(cur)) {
+      seen.add(cur); out.push(pt.get(cur));
+      const nb = adj.get(cur) || []; const nx = nb.find(n => n !== p && !seen.has(n)); p = cur; cur = nx;
+    }
+    return out;
+  };
+  for (const id of adj.keys()) {
+    if (seen.has(id)) continue;
+    const nb = adj.get(id);
+    const fwd = walk(id, null);
+    const back = nb.length > 1 ? walk(nb[1], id) : [];
+    const line = back.reverse().concat(fwd);
+    if (line.length > 24) lines.push(line);
+  }
+  return lines;
+}
+
+/* ---------- tape ---------- */
+function drawTape(ctx, x, y, len, wid, ang, seed) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(ang);
+  ctx.beginPath();
+  const teeth = 6, hw = len / 2, hh = wid / 2;
+  ctx.moveTo(-hw, -hh);
+  ctx.lineTo(hw, -hh);
+  for (let i = 1; i <= teeth; i++) ctx.lineTo(hw + (i % 2 ? 1 : -1) * wid * 0.07 * (0.6 + hash2(i, seed, 3)), -hh + (wid * i) / teeth);
+  ctx.lineTo(-hw, hh);
+  for (let i = teeth - 1; i >= 0; i--) ctx.lineTo(-hw + (i % 2 ? 1 : -1) * wid * 0.07 * (0.6 + hash2(i, seed, 5)), -hh + (wid * i) / teeth);
+  ctx.closePath();
+  ctx.shadowColor = 'rgba(0,0,0,0.22)'; ctx.shadowBlur = wid * 0.25; ctx.shadowOffsetY = wid * 0.06;
+  ctx.fillStyle = 'rgba(238, 226, 196, 0.78)'; ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.globalAlpha = 0.25; ctx.fillStyle = '#fff'; ctx.fillRect(-hw, -hh, len, wid * 0.22);
+  ctx.restore();
+}
+// Two strips of tape across the cutout's side edges (away from faces, which sit at the top).
+function tapes(ctx, F, W, H, u, t) {
+  if (!F.bbox) return;
+  const { w, h, d } = F, b = F.bbox, k = W / w;
+  const bw = (b.x1 - b.x0) * W, len = Math.max(u * 0.12, Math.min(u * 0.2, bw * 0.4)), wid = len * 0.3;
+  [[0.36, -1, -0.42, 1], [0.6, 1, 0.38, 2]].forEach(([fy, side, ang, seed]) => {
+    const y = Math.min(h - 1, Math.round((b.y0 + (b.y1 - b.y0) * fy) * h));
+    let x = -1;
+    if (side < 0) { for (let i = 0; i < w; i++) if (d[y * w + i] <= t) { x = i; break; } }
+    else for (let i = w - 1; i >= 0; i--) if (d[y * w + i] <= t) { x = i; break; }
+    if (x >= 0) drawTape(ctx, Math.min(W - len * 0.3, Math.max(len * 0.3, x * k - side * len * 0.06)), y * k, len, wid, ang, seed);
+  });
+}
+
+/* ---------- backdrops (applied in place: the canvas already holds the photo) ---------- */
+let grainTile = null;
+function grainPattern(ctx) {
+  if (!grainTile) {
+    grainTile = document.createElement('canvas'); grainTile.width = grainTile.height = 160;
+    const x = grainTile.getContext('2d'), im = x.createImageData(160, 160);
+    for (let i = 0; i < im.data.length; i += 4) { const v = 205 + Math.random() * 50; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+    x.putImageData(im, 0, 0);
+  }
+  return ctx.createPattern(grainTile, 'repeat');
+}
+function cutBackdrop(ctx, W, H, spec) {
+  const bg = spec.bg, u = Math.min(W, H);
+  ctx.save();
+  if (bg === 'dim') { ctx.fillStyle = 'rgba(0,0,0,0.38)'; ctx.fillRect(0, 0, W, H); }
+  else if (bg === 'mono' || bg === 'duotone') {
+    ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = '#808080'; ctx.fillRect(0, 0, W, H);
+    if (bg === 'mono') { ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(0, 0, W, H); }
+    else {
+      const ink = spec.id === 'riso' ? spec.color : '#ff48b0';
+      ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = '#1f3a93'; ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = hueShift(ink, 0, 0.12); ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.6; ctx.fillStyle = grainPattern(ctx); ctx.fillRect(0, 0, W, H);
+    }
+  } else if (bg === 'blur') {
+    const b = frostedCopy(ctx.canvas, W, H);
+    ctx.imageSmoothingQuality = 'high'; ctx.drawImage(b, 0, 0, W, H);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(0, 0, W, H);
+  } else if (bg === 'paper') {
+    ctx.fillStyle = '#efe6d3'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = grainPattern(ctx); ctx.fillRect(0, 0, W, H);
+    const v = ctx.createRadialGradient(W / 2, H / 2, u * 0.3, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+    v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(120,90,50,0.35)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  } else if (bg === 'halftone') halftone(ctx, W, H);
+  ctx.restore();
+}
+function halftone(ctx, W, H) {
+  const cell = Math.max(3, Math.min(W, H) / 105);
+  const sw = Math.max(4, Math.ceil(W / cell)), sh = Math.max(4, Math.ceil(H / cell));
+  const s = document.createElement('canvas'); s.width = sw; s.height = sh;
+  const sx = s.getContext('2d', { willReadFrequently: true }); sx.imageSmoothingQuality = 'high'; sx.drawImage(ctx.canvas, 0, 0, sw, sh);
+  const px = sx.getImageData(0, 0, sw, sh).data;
+  ctx.fillStyle = '#ece6d8'; ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = grainPattern(ctx); ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  const ca = Math.cos(Math.PI / 4), sa = Math.sin(Math.PI / 4), n = Math.ceil(Math.hypot(W, H) / cell / 2) + 1;
+  ctx.fillStyle = '#1c1b19'; ctx.beginPath();
+  for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+    const x = W / 2 + (i * ca - j * sa) * cell, y = H / 2 + (i * sa + j * ca) * cell;
+    if (x < -cell || y < -cell || x > W + cell || y > H + cell) continue;
+    const q = (Math.min(sh - 1, Math.max(0, Math.floor(y / cell))) * sw + Math.min(sw - 1, Math.max(0, Math.floor(x / cell)))) * 4;
+    let L = (0.2126 * px[q] + 0.7152 * px[q + 1] + 0.0722 * px[q + 2]) / 255;
+    L = Math.min(1, Math.max(0, (L - 0.5) * 1.25 + 0.64));
+    const r = cell * 0.62 * Math.sqrt(1 - L);
+    if (r < 0.25) continue;
+    ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2);
+  }
+  ctx.fill();
+}
+
+/* ---------- the cutout itself, drawn over the backdrop ---------- */
+function cutFront(ctx, W, H, spec, F, S) {
+  const u = Math.min(W, H), t = spec.border * F.unit, col = spec.color, sc = u / 1000;
+  const shadow = (img, blur, oy, a) => withShadow(ctx, img, W, H, blur * sc, 0, oy * sc, `rgba(0,0,0,${a})`);
+  switch (spec.id) {
+    case 'sticker': shadow(shape(F, t, col, { grain: 4 }), 26, 9, 0.4); break;
+    case 'torn': {
+      shadow(shape(F, t * 1.12, '#ffffff', { tear: 0.55, seed: 4, alpha: 0.55 }), 10, 3, 0.25);
+      shadow(shape(F, t, col, { tear: 0.45, seed: 4, grain: 10 }), 16, 5, 0.35);
+      break;
+    }
+    case 'stack': {
+      const c3 = col, c2 = hueShift(col, 38, 0.1);
+      shadow(tinted(shape(F, t * 3.3, '#ffffff', { wob: 0.18, seed: 2 }), c3), 22, 7, 0.4);
+      shadow(tinted(shape(F, t * 2.15, '#ffffff', { wob: 0.2, seed: 6 }), c2), 18, 6, 0.38);
+      shadow(shape(F, t, '#ffffff', { wob: 0.25, seed: 9, grain: 6 }), 14, 4, 0.35);
+      break;
+    }
+    case 'newsprint': shadow(shape(F, t, col, { wob: 0.3, seed: 3, grain: 8 }), 18, 6, 0.4); break;
+    case 'scrapbook': shadow(shape(F, t, col, { wob: 0.35, seed: 5, grain: 8 }), 30, 12, 0.35); break;
+    case 'pop': {
+      const s = shape(F, t, '#ffffff');
+      ctx.drawImage(tinted(s, col), u * 0.02, u * 0.018, W, H);
+      ctx.drawImage(s, 0, 0, W, H);
+      break;
+    }
+    case 'riso': {
+      ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.9;
+      ctx.drawImage(tinted(shape(F, t * 1.7, '#ffffff', { wob: 0.15, seed: 8 }), col), u * 0.011, -u * 0.007, W, H);
+      ctx.restore();
+      ctx.drawImage(shape(F, t, '#ffffff', { grain: 6 }), 0, 0, W, H);
+      break;
+    }
+    case 'cutline': {
+      shadow(shape(F, t, col, { grain: 4 }), 20, 7, 0.38);
+      break;
+    }
+  }
+  if (S) ctx.drawImage(S, 0, 0, W, H);
+  if (spec.id === 'newsprint' || spec.id === 'scrapbook') tapes(ctx, F, W, H, u, t);
+  if (spec.id === 'cutline') {
+    const k = W / F.w, lines = contours(F, t * 1.85);
+    ctx.save();
+    ctx.lineWidth = Math.max(1, u * 0.0055); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.setLineDash([u * 0.02, u * 0.014]);
+    ctx.strokeStyle = col; ctx.shadowColor = 'rgba(0,0,0,0.5)'; ctx.shadowBlur = u * 0.006;
+    lines.forEach(L => {
+      ctx.beginPath();
+      L.forEach(([x, y], i) => i ? ctx.lineTo(x * k, y * k) : ctx.moveTo(x * k, y * k));
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+}
+
+// Backdrop and cutout, cached by key while text moves on top.
+const cutCache = { bg: null, bgKey: '', fr: null, frKey: '' };
+function drawCut(ctx, W, H, o, S, stage) {
+  const spec = cutSpec(o.cut);
+  const key = o.cacheKey ? `${o.cacheKey}|${W}x${H}|${o.field.id}|${JSON.stringify(o.cut)}` : '';
+  if (stage === 'bg') {
+    if (spec.bg === 'photo') return;
+    const bk = key && `${o.cacheKey}|${W}x${H}|${spec.bg}|${spec.id === 'riso' ? spec.color : ''}`;
+    if (bk && cutCache.bgKey === bk) { ctx.drawImage(cutCache.bg, 0, 0); return; }
+    cutBackdrop(ctx, W, H, spec);
+    if (bk) {
+      const c = cutCache.bg || document.createElement('canvas'); c.width = W; c.height = H;
+      c.getContext('2d').drawImage(ctx.canvas, 0, 0); cutCache.bg = c; cutCache.bgKey = bk;
+    }
+    return;
+  }
+  if (key && cutCache.frKey === key) { ctx.drawImage(cutCache.fr, 0, 0); return; }
+  if (!key) { cutFront(ctx, W, H, spec, o.field, S); return; }
+  const c = cutCache.fr || document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.clearRect(0, 0, W, H);
+  cutFront(x, W, H, spec, o.field, S);
+  cutCache.fr = c; cutCache.frKey = key;
+  ctx.drawImage(c, 0, 0);
+}
+
+;
 // ── icons.js
 /* Chroma — line icons (24×24, stroke = currentColor). */
 const ICONS = {
@@ -2431,6 +2838,7 @@ const ICONS = {
   adjust: '<path d="M5 4v16M12 4v16M19 4v16"/><circle cx="5" cy="14" r="2" fill="currentColor"/><circle cx="12" cy="8" r="2" fill="currentColor"/><circle cx="19" cy="16" r="2" fill="currentColor"/>',
   text: '<path d="M5 7V5h14v2"/><path d="M12 5v14M9 19h6"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  cutout: '<circle cx="6" cy="7" r="2.6"/><circle cx="6" cy="17" r="2.6"/><path d="M8.3 8.5L20 17.5M8.3 15.5L20 6.5"/>',
   layers: '<path d="M12 4l8 4.5-8 4.5-8-4.5z"/><path d="M4 12.5l8 4.5 8-4.5" opacity=".55"/><path d="M4 16.5l8 4.5 8-4.5" opacity=".3"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6.5A2.5 2.5 0 0013.5 4h-7A2.5 2.5 0 004 6.5v7A2.5 2.5 0 006.5 16H8"/>',
   alignL: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
@@ -2564,12 +2972,12 @@ function allLooks() { return LOOKS.concat(A.myLooks); }
 function findLook(id) { return id ? allLooks().find(l => l.id === id) || null : null; }
 function newDoc(name) {
   return { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: name || 'Photo', look: null, amount: 100,
-    adj: emptyAdj(), fx: {}, geo: emptyGeo(), text: [], subject: null, seed: Math.floor(Math.random() * 1000) + 1, created: Date.now() };
+    adj: emptyAdj(), fx: {}, geo: emptyGeo(), text: [], subject: null, cut: null, seed: Math.floor(Math.random() * 1000) + 1, created: Date.now() };
 }
 function params(doc = A.doc) { return resolveParams(findLook(doc.look), doc.amount, doc.adj, doc.fx); }
 
 /* ───────── history ───────── */
-const snap = () => JSON.stringify({ look: A.doc.look, amount: A.doc.amount, adj: A.doc.adj, fx: A.doc.fx, geo: A.doc.geo, text: A.doc.text, subject: A.doc.subject });
+const snap = () => JSON.stringify({ look: A.doc.look, amount: A.doc.amount, adj: A.doc.adj, fx: A.doc.fx, geo: A.doc.geo, text: A.doc.text, subject: A.doc.subject, cut: A.doc.cut || null });
 let pending = null;
 function begin() { if (!pending) pending = snap(); }
 function commit() {
@@ -2642,7 +3050,7 @@ function renderThumbs(force) {
     while (i < items.length && performance.now() - t0 < 12) {
       const item = items[i++], c = item.querySelector('canvas'), id = item.dataset.id;
       const look = findLook(id);
-      A.thumbR.render(resolveParams(look, 100, null, null), g, { neutral: !look, seed: 3 });
+      A.thumbR.render(resolveParams(look, defaultAmount(look), null, null), g, { neutral: !look, seed: 3 });
       drawCover(c, A.thumbR.canvas);
     }
     if (i < items.length) requestAnimationFrame(step);
@@ -2693,7 +3101,7 @@ async function openBlob(blob, name, doc) {
     A.doc.adj = Object.assign(emptyAdj(), A.doc.adj);
     A.doc.geo = Object.assign(emptyGeo(), A.doc.geo);
     A.doc.fx = A.doc.fx || {};
-    A.doc.text = A.doc.text || []; A.doc.subject = A.doc.subject || null;
+    A.doc.text = A.doc.text || []; A.doc.subject = A.doc.subject || null; A.doc.cut = A.doc.cut || null;
     A.textSel = null; A.picking = false; A.subject = { key: '', canvas: null, busy: null }; A.boxes = new Map();
     A.hist = []; A.fut = []; A.view = { z: 1, x: 0, y: 0 }; A.thumbsKey = '';
     if (!doc) {
@@ -2712,31 +3120,37 @@ async function openBlob(blob, name, doc) {
 async function openSample(lookId) {
   const blob = await (await fetch(SAMPLE_URL)).blob();
   await openBlob(blob, 'Alpine Lake');
-  if (lookId) { A.doc.look = lookId; A.collection = findLook(lookId).c; onDocChanged(true); }
+  if (lookId) { A.doc.look = lookId; A.doc.amount = defaultAmount(findLook(lookId)); A.collection = findLook(lookId).c; onDocChanged(true); }
 }
 
 /* ───────── autosave ───────── */
-let saveTimer = 0;
+let saveTimer = 0, savePending = false;
+function flushSave() { if (savePending) { clearTimeout(saveTimer); doSave(); } }
 function scheduleSave() {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
+  clearTimeout(saveTimer); savePending = true;
+  saveTimer = setTimeout(doSave, 700);
+}
+async function doSave() {
+  {
+    savePending = false;
     if (!A.doc) return;
     renderMain(); // ensure drawing buffer is fresh in this task
     const c = document.createElement('canvas'), src = A.main.canvas, k = 360 / Math.max(src.width, src.height);
     c.width = Math.round(src.width * k); c.height = Math.round(src.height * k);
-    if (hasText()) composeText(c.getContext('2d'), c.width, c.height, { base: A.base, mask: subjectMask(), layers: A.doc.text });
+    if (hasScene() && A.base) composeText(c.getContext('2d'), c.width, c.height, { base: A.base, mask: subjectMask(), layers: A.doc.text, ...cutOpts('') });
     else c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
     const thumb = c.toDataURL('image/jpeg', 0.8);
     Store.patch(A.doc.id, { doc: A.doc, name: A.doc.name, thumb, updated: Date.now() });
-  }, 700);
+  }
 }
 
 /* ───────── views ───────── */
 function showView(v) {
+  if (v === 'editor') Nav.arm();
   $('#home').hidden = v !== 'home';
   $('#editor').hidden = v !== 'editor';
   document.body.dataset.view = v;
-  if (v === 'home') { renderHome(); }
+  if (v === 'home') { if (A.reloadOnHome) { flushSave(); setTimeout(() => location.reload(), 300); } renderHome(); }
 }
 function showLoading(on) { $('#loading').classList.toggle('on', on); }
 function toast(msg, ms = 2400) {
@@ -2786,7 +3200,7 @@ async function renderShelf() {
   const g = geometry(src.width, src.height, emptyGeo(), 900);
   const paintHero = () => {
     const look = findLook(FEATURED[heroIndex % FEATURED.length]);
-    heroR.render(resolveParams(look, 100), g, { seed: 7 });
+    heroR.render(resolveParams(look, defaultAmount(look)), g, { seed: 7 });
     hero.width = heroR.canvas.width; hero.height = heroR.canvas.height;
     const ctx = hero.getContext('2d');
     ctx.drawImage(heroR.canvas, 0, 0);
@@ -2810,7 +3224,7 @@ async function renderShelf() {
       const row = card.querySelector('.col-row');
       for (const look of looks) {
         const b = el(`<button class="shelf-look" data-look="${look.id}"><canvas width="240" height="300"></canvas><span>${look.name}</span></button>`);
-        heroR.render(resolveParams(look, 100), g2, { seed: 5 });
+        heroR.render(resolveParams(look, defaultAmount(look)), g2, { seed: 5 });
         drawCover(b.querySelector('canvas'), heroR.canvas);
         b.addEventListener('click', () => openSample(look.id));
         row.append(b);
@@ -2821,15 +3235,17 @@ async function renderShelf() {
 }
 
 /* ───────── editor: tabs & panels ───────── */
-const TABS = ['looks', 'fx', 'adjust', 'text', 'crop'];
+const TABS = ['looks', 'fx', 'adjust', 'text', 'cut', 'crop'];
 function setTab(tab) {
   A.tab = tab;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   const idx = TABS.indexOf(tab);
   $('#tabs .pill').style.transform = `translateX(${idx * 100}%)`;
   document.body.dataset.tab = tab;
-  if (tab === 'crop' || tab === 'text') { A.view = { z: 1, x: 0, y: 0 }; applyViewTransform(); }
-  if (tab !== 'text') setPicking(false);
+  if (tab === 'crop' || tab === 'text' || tab === 'cut') { A.view = { z: 1, x: 0, y: 0 }; applyViewTransform(); }
+  if (tab !== 'text' && tab !== 'cut') setPicking(false);
+  if (tab === 'cut') { requestRender(); if (hasCut() && !wantsSubject()) setPicking(true); }
+  if (tab === 'text' && A.picking && !(hasText() && A.doc.text.some(l => l.behind))) setPicking(false);
   if (tab === 'text') Object.keys(FONTS).filter(k => !FONTS[k].lazy).forEach(loadFont);
   drawText();
   renderPanel();
@@ -2841,7 +3257,7 @@ function renderPanel() {
   p.innerHTML = '';
   p.dataset.tab = A.tab;
   if (!A.doc) return;
-  ({ looks: panelLooks, fx: panelFx, adjust: panelAdjust, text: panelText, crop: panelCrop })[A.tab](p);
+  ({ looks: panelLooks, fx: panelFx, adjust: panelAdjust, text: panelText, cut: panelCut, crop: panelCrop })[A.tab](p);
 }
 function refreshPanelValues() {
   const p = $('#panel');
@@ -2865,8 +3281,9 @@ function panelLooks(p) {
     chips.append(b);
   });
   const intensity = ruler({
-    label: 'Intensity', min: 0, max: 100, value: A.doc.amount, zero: 100, format: v => Math.round(v),
+    label: 'Intensity', min: 0, max: MAX_AMOUNT, value: A.doc.amount, zero: defaultAmount(look), format: v => Math.round(v),
     onStart: begin, onInput: v => { A.doc.amount = v; requestRender(); const s = $('.look-info span', p); if (s) s.textContent = `${Math.round(v)}% · tap look again to close`; }, onEnd: commit,
+    onReset: () => { begin(); A.doc.amount = defaultAmount(look); commit(); renderPanel(); requestRender(); },
   });
   top.append(A.showIntensity && look ? intensity : chips);
   p.append(top);
@@ -2880,7 +3297,7 @@ function panelLooks(p) {
     const b = e.target.closest('.look'); if (!b) return;
     const id = b.dataset.id || null;
     if (id && id === A.doc.look) { A.showIntensity = !A.showIntensity; haptic(); renderPanel(); return; }
-    begin(); A.doc.look = id; A.doc.amount = 100; commit();
+    begin(); A.doc.look = id; A.doc.amount = defaultAmount(findLook(id)); commit();
     A.showIntensity = false; haptic();
     const sl = row.scrollLeft; renderPanel(); $('.looks-row', $('#panel')).scrollLeft = sl;
     requestRender();
@@ -3119,11 +3536,15 @@ function panelCrop(p) {
 
 /* ───────── text ───────── */
 const hasText = () => !!(A.doc && A.doc.text && A.doc.text.length);
+const hasCut = () => !!(A.doc && A.doc.cut);
+const hasScene = () => hasText() || hasCut();
+A.baseVer = 0;
 const selLayer = () => (A.doc && A.doc.text.find(l => l.id === A.textSel)) || null;
 
 // Keep a 2D copy of the graded frame so text can redraw without regrading.
 function cacheBase() {
-  if (!hasText()) return;
+  if (!hasScene() && A.tab !== 'cut') return;
+  A.baseVer++;
   const src = A.main.canvas;
   if (!A.base) A.base = document.createElement('canvas');
   if (A.base.width !== src.width || A.base.height !== src.height) { A.base.width = src.width; A.base.height = src.height; }
@@ -3136,7 +3557,7 @@ function requestText() {
 }
 function drawText() {
   const tc = $('#textc'); if (!tc) return;
-  const show = hasText() && A.base && !(A.comparing || A.stickyCompare);
+  const show = hasScene() && A.base && !(A.comparing || A.stickyCompare);
   tc.hidden = !show && !A.picking;
   if (tc.hidden) return;
   const f = $('#frame'), dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -3144,7 +3565,7 @@ function drawText() {
   if (tc.width !== W || tc.height !== H) { tc.width = W; tc.height = H; }
   const ctx = tc.getContext('2d');
   if (!show) { ctx.clearRect(0, 0, W, H); if (A.base) ctx.drawImage(A.base, 0, 0, W, H); }
-  else composeText(ctx, W, H, { base: A.base, mask: subjectMask(), layers: A.doc.text, sel: A.tab === 'text' && !A.picking ? A.textSel : null, guides: A.guides, boxes: A.boxes });
+  else composeText(ctx, W, H, { base: A.base, mask: subjectMask(), layers: A.doc.text, sel: A.tab === 'text' && !A.picking ? A.textSel : null, guides: A.guides, boxes: A.boxes, ...cutOpts('v' + A.baseVer) });
   // brief tint to show what was picked as the subject
   if (A.subject.canvas && Date.now() < A.flashUntil) {
     const t = document.createElement('canvas'); t.width = W; t.height = H;
@@ -3157,7 +3578,19 @@ function drawText() {
 
 /* subject cutout for text behind the subject */
 const subjectKey = () => JSON.stringify([A.doc.geo, A.doc.subject && A.doc.subject.pts]);
-const wantsSubject = () => hasText() && A.doc.text.some(l => l.behind) && A.doc.subject && A.doc.subject.pts.length;
+const wantsSubject = () => ((hasText() && A.doc.text.some(l => l.behind)) || hasCut()) && A.doc.subject && A.doc.subject.pts.length;
+// distance field of the subject for the paper cutout styles, rebuilt only when the mask changes
+function subjectField() {
+  const m = A.subject.canvas;
+  if (!m || !hasCut()) return null;
+  if (A.subject.fieldOf !== m) { A.subject.field = buildField(m, 2048); A.subject.fieldOf = m; }
+  return A.subject.field;
+}
+function cutOpts(cacheKey) {
+  if (!hasCut()) return {};
+  const field = subjectMask() && subjectField();
+  return field ? { cut: A.doc.cut, field, cacheKey } : {};
+}
 function subjectMask() {
   if (!wantsSubject()) return null;
   if (A.subject.key !== subjectKey()) computeSubject();
@@ -3186,6 +3619,7 @@ function computeSubject() {
       const m = await Subject.mask(img, A.doc.subject.pts);
       if (subjectKey() === key) {
         const first = !A.subject.canvas; A.subject.canvas = m; A.subject.key = key; A.flashUntil = Date.now() + 900;
+        if (A.tab === 'cut') setTimeout(() => { if (A.tab === 'cut') renderPanel(); }, 0);
         if (first && A.picking) setTimeout(() => { if (A.picking) { setPicking(false); toast('Subject cut out. Tap Subject to add more'); } }, 700);
       }
     } catch (e) {
@@ -3201,6 +3635,7 @@ function computeSubject() {
 }
 function setPicking(on) {
   A.picking = !!on;
+  const sb = $('#panel [data-a="subject"]'); if (sb && A.tab === 'cut') sb.classList.toggle('on', A.picking);
   $('#pickBar').classList.toggle('on', A.picking);
   setPickStatus();
   requestText();
@@ -3312,6 +3747,114 @@ function panelText(p) {
   p.append(holder, actions, chips);
 }
 
+/* ───────── paper cutout ───────── */
+function panelCut(p) {
+  p._refresh = [];
+  const C = A.doc.cut;
+  if (!C) {
+    p.append(el(`<div class="look-info muted"><span>Pick a paper cutout, then tap your subject</span></div>`));
+    p.append(cutCards(null));
+    onRefresh(p, () => renderPanel());
+    return;
+  }
+  const spec = cutSpec(C), st = spec.st;
+  const colLabel = { pop: 'Shadow', stack: 'Paper', riso: 'Ink', torn: 'Paper' }[st.id] || 'Edge';
+  const holder = el(`<div class="tool-top text-top"></div>`);
+  const tools = [['style', 'Style'], ['border', 'Border'], ['bg', 'Backdrop'], ['color', colLabel]];
+  if (!tools.some(t => t[0] === A.cutTool)) A.cutTool = 'style';
+  const build = () => {
+    holder.innerHTML = '';
+    const t = A.cutTool;
+    if (t === 'style') holder.append(cutCards(C));
+    else if (t === 'border') holder.append(ruler({
+      label: 'Border', min: 0, max: 250, value: C.size ?? 100, zero: 100, step: 1, format: v => Math.round(v) + '%',
+      onStart: begin, onInput: v => { C.size = Math.round(v); requestText(); }, onEnd: commit,
+      onReset: () => { begin(); C.size = 100; commit(); build(); requestText(); },
+    }));
+    else if (t === 'bg') {
+      const row = el(`<div class="chips scroller bg-row"></div>`);
+      const cur = cutSpec(C).bg;
+      CUT_BGS.forEach(b => {
+        const btn = el(`<button class="chip ${cur === b.id ? 'on' : ''}">${b.name}${b.id === st.bg ? ' <i class="dflt"></i>' : ''}</button>`);
+        btn.onclick = () => { begin(); C.bg = b.id === st.bg ? null : b.id; commit(); haptic(); build(); requestText(); };
+        row.append(btn);
+      });
+      holder.append(row);
+    } else if (t === 'color') {
+      const row = el(`<div class="swatches scroller"></div>`);
+      const cur = cutSpec(C).color;
+      const pal = CUT_COLORS.includes(st.color) ? CUT_COLORS : [st.color].concat(CUT_COLORS);
+      pal.forEach(c => {
+        const b = el(`<button class="swatch ${cur === c ? 'on' : ''}" style="--c:${c}" aria-label="Colour ${c}"></button>`);
+        b.onclick = () => { begin(); C.color = c === st.color ? null : c; commit(); haptic(); build(); requestText(); };
+        row.append(b);
+      });
+      const custom = el(`<label class="swatch custom ${pal.includes(cur) ? '' : 'on'}" aria-label="Custom colour"><input type="color" value="${cur}"></label>`);
+      const inp = custom.querySelector('input');
+      inp.addEventListener('focus', begin); inp.addEventListener('click', begin);
+      inp.addEventListener('input', () => { C.color = inp.value; requestText(); });
+      inp.addEventListener('change', () => { commit(); build(); });
+      row.append(custom);
+      holder.append(row);
+    }
+  };
+  const n = (A.doc.subject && A.doc.subject.pts.length) || 0;
+  const actions = el(`<div class="text-actions">
+    <button class="gbtn ${A.picking ? 'on' : ''}" data-a="subject">${icon('wand', 18)}<span>${n ? 'Refine subject' : 'Pick subject'}</span></button>
+    <button class="gbtn" data-a="del">${icon('trash', 18)}<span>Remove</span></button></div>`);
+  actions.addEventListener('click', e => {
+    const a = e.target.closest('[data-a]'); if (!a) return;
+    haptic();
+    if (a.dataset.a === 'subject') { setPicking(!A.picking); renderPanel(); return; }
+    if (a.dataset.a === 'del') { begin(); A.doc.cut = null; commit(); setPicking(false); renderPanel(); requestText(); }
+  });
+  const chips = el(`<div class="chips scroller"></div>`);
+  tools.forEach(([id, name]) => {
+    const b = el(`<button class="chip ${A.cutTool === id ? 'on' : ''}">${name}</button>`);
+    b.onclick = () => { A.cutTool = id; haptic(); chips.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); build(); };
+    chips.append(b);
+  });
+  build();
+  onRefresh(p, () => renderPanel());
+  p.append(holder, actions, chips);
+}
+
+// Cutout style cards, previewed on this photo (a stand-in figure until the subject is picked).
+function cutCards(C) {
+  const row = el(`<div class="looks-row scroller tstyles cutstyles"></div>`);
+  CUT_STYLES.forEach(st => row.append(el(`<button class="look tstyle ${C && C.style === st.id ? 'on' : ''}" data-id="${st.id}" title="${esc(st.tip)}"><div class="thumb"><canvas width="132" height="132"></canvas></div><span>${esc(st.name)}</span></button>`)));
+  row.addEventListener('click', e => {
+    const b = e.target.closest('.tstyle'); if (!b) return;
+    const id = b.dataset.id;
+    if (C && C.style === id) { toast(cutStyle(id).tip); return; }
+    begin(); A.doc.cut = { style: id, size: (C && C.size) || 100, bg: null, color: null }; commit(); haptic(10);
+    const sl = row.scrollLeft; renderPanel(); const r2 = $('.cutstyles', $('#panel')); if (r2) r2.scrollLeft = sl;
+    if (!wantsSubject()) setPicking(true);
+    requestRender();
+  });
+  let tries = 0;
+  const paint = () => {
+    if (tries && !row.isConnected) return;
+    if (!A.base) { if (tries++ < 40) requestAnimationFrame(paint); return; }
+    tries++;
+    const bw = A.base.width, bh = A.base.height, k = 170 / Math.max(bw, bh), w = Math.max(8, Math.round(bw * k)), h = Math.max(8, Math.round(bh * k));
+    const m = A.subject.canvas && A.subject.key === subjectKey() ? A.subject.canvas : null;
+    let T = A.cutThumb;
+    if (!T || T.of !== (m || 'sil') || T.w !== w || T.h !== h) T = A.cutThumb = { of: m || 'sil', w, h, mask: m || silhouetteMask(w, h) };
+    if (!T.field) T.field = buildField(T.mask, 170);
+    const small = document.createElement('canvas'); small.width = w; small.height = h;
+    const sx = small.getContext('2d');
+    row.querySelectorAll('.tstyle').forEach(b => {
+      sx.clearRect(0, 0, w, h);
+      composeText(sx, w, h, { base: A.base, mask: T.mask, layers: [], cut: { style: b.dataset.id, size: 100 }, field: T.field });
+      drawCover(b.querySelector('canvas'), small);
+    });
+  };
+  requestAnimationFrame(paint);
+  requestAnimationFrame(() => centerIn(row.querySelector('.tstyle.on')));
+  return row;
+}
+
 // Style gallery: each card previews the style over this photo.
 function styleCards(L, forceGroup) {
   if (forceGroup) A.textGroup = forceGroup;
@@ -3376,6 +3919,7 @@ function openTextEditor(L) {
     textTransform: st.upper ? 'uppercase' : 'none', color: L.color === '#0b0b0c' ? '#fff' : L.color,
     letterSpacing: (trackOf(L) * 0.6) + 'em', direction: F.rtl ? 'rtl' : 'ltr', lineHeight: F.rtl ? 1.9 : 1.15,
   });
+  Nav.arm();
   ed.hidden = false; requestAnimationFrame(() => { ed.classList.add('on'); ta.focus(); ta.select(); });
   const close = save => {
     if (save) {
@@ -3498,6 +4042,7 @@ function wheel(o) {
 
 /* ───────── sheets ───────── */
 function openSheet(content) {
+  Nav.arm();
   const wrap = $('#sheet'), s = $('.sheet', wrap);
   s.innerHTML = '<div class="grabber"></div>'; s.append(content);
   wrap.hidden = false;
@@ -3518,7 +4063,7 @@ function saveMyLook() {
   if (!name) return;
   const look = { id: 'my-' + Date.now().toString(36), name: name.slice(0, 32), c: 'mine', ref: 'Saved from ' + (A.doc.name || 'a photo'), baked: bakeLook(P) };
   A.myLooks.push(look); Store.saveMyLooks(A.myLooks);
-  begin(); A.doc.look = look.id; A.doc.amount = 100; A.doc.adj = emptyAdj(); A.doc.fx = {}; commit();
+  begin(); A.doc.look = look.id; A.doc.amount = defaultAmount(look); A.doc.adj = emptyAdj(); A.doc.fx = {}; commit();
   A.collection = 'mine'; setTab('looks'); requestRender();
   toast(`Saved “${look.name}” to My Looks`);
 }
@@ -3631,8 +4176,8 @@ async function renderExport(opt) {
     const d = exportDims(opt.size);
     const g = geometry(R.srcW, R.srcH, A.doc.geo, d.long);
     R.render(params(), g, { seed: A.doc.seed });
-    if (hasText()) {
-      // text goes on in 2D at full size; free the GPU canvas first to keep memory low on phones
+    if (hasScene()) {
+      // text and cutouts go on in 2D at full size; free the GPU canvas first to keep memory low on phones
       const mask = await subjectMaskReady();
       await Promise.all(A.doc.text.map(l => loadFont(l.font)));
       const W = canvas.width, H = canvas.height;
@@ -3640,7 +4185,7 @@ async function renderExport(opt) {
       out = document.createElement('canvas'); out.width = W; out.height = H;
       const cx = out.getContext('2d'); cx.drawImage(canvas, 0, 0);
       R.dispose(); disposed = true; canvas.width = 1;
-      composeText(cx, W, H, { cutout: S, layers: A.doc.text });
+      composeText(cx, W, H, { cutout: S, layers: A.doc.text, ...(S ? cutOpts('') : {}) });
       if (S) S.width = 0;
     }
     const type = opt.fmt === 'png' ? 'image/png' : 'image/jpeg';
@@ -3724,7 +4269,7 @@ function setupStage() {
     if (pts.size === 1) {
       start = { x: e.clientX, y: e.clientY, vx: A.view.x, vy: A.view.y, moved: false, t: Date.now() };
       if (A.tab === 'crop') { begin(); cropStart = { cx: A.doc.geo.cx, cy: A.doc.geo.cy }; }
-      else holdTimer = setTimeout(() => { if (!start.moved) setCompare(true); }, 220);
+      else if (!A.picking) holdTimer = setTimeout(() => { if (!start.moved) setCompare(true); }, 220);
     } else if (pts.size === 2) {
       clearTimeout(holdTimer); setCompare(false);
       const [a, b] = [...pts.values()];
@@ -3767,6 +4312,12 @@ function setupStage() {
     pts.delete(e.pointerId);
     clearTimeout(holdTimer);
     if (A.tab === 'text') { textGesture.up(e, pts); start = null; return; }
+    if (pts.size === 0 && A.picking && start && !start.moved && Date.now() - start.t < 400) {
+      setCompare(false);
+      const r = $('#frame').getBoundingClientRect(), u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1) addSubjectPoint(u, v);
+      start = null; return;
+    }
     if (pts.size === 0) {
       setCompare(false);
       if (A.tab === 'crop') { commit(); A.thumbsKey = ''; }
@@ -3805,6 +4356,60 @@ function setupStage() {
   new ResizeObserver(() => A.geoCache && layoutFrame(A.geoCache.w, A.geoCache.h)).observe(stage);
 }
 
+/* ───────── Android: back button, install, share target, saving ───────── */
+// The system back button / gesture steps out of whatever is open, then back to Home, instead of leaving the app.
+const Nav = {
+  guard: false, leaving: false,
+  arm() { if (!this.guard) { try { history.pushState({ chroma: 1 }, ''); this.guard = true; } catch (e) {} } },
+};
+function backStep() {
+  const ed = $('#textEdit');
+  if (!ed.hidden) { const c = ed.querySelector('[data-a="cancel"]'); c ? c.click() : (ed.hidden = true); return true; }
+  const sh = $('#sheet');
+  if (!sh.hidden && sh.classList.contains('on')) { closeSheet(); return true; }
+  if (document.body.dataset.view !== 'editor') return false;
+  if (A.picking) { setPicking(false); if (A.tab === 'cut') renderPanel(); return true; }
+  if (A.tab === 'text' && A.textSel) { A.textSel = null; renderPanel(); requestText(); return true; }
+  if (A.view.z > 1.02) { A.view = { z: 1, x: 0, y: 0 }; applyViewTransform(); return true; }
+  if (A.tab === 'looks' && A.showIntensity) { A.showIntensity = false; renderPanel(); return true; }
+  flushSave(); showView('home');
+  return false;
+}
+function setupAndroid() {
+  if (/Android/i.test(navigator.userAgent)) document.body.classList.add('android');
+  window.addEventListener('popstate', () => {
+    Nav.guard = false;
+    if (Nav.leaving) { Nav.leaving = false; $('#textEdit').hidden = true; closeSheet(); flushSave(); showView('home'); return; }
+    if (backStep() || document.body.dataset.view === 'editor') Nav.arm();
+  });
+  // long-press must not open the browser menu or select text (hold-to-compare uses long press)
+  document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushSave(); });
+  window.addEventListener('pagehide', flushSave);
+  // install button where the browser offers it (Chrome on Android)
+  let promptEv = null;
+  const btn = $('#installBtn');
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); promptEv = e; btn.hidden = false; });
+  window.addEventListener('appinstalled', () => { btn.hidden = true; promptEv = null; toast('Chroma is on your home screen'); });
+  btn.onclick = async () => {
+    if (!promptEv) return;
+    haptic(); promptEv.prompt();
+    try { await promptEv.userChoice; } catch (e) {}
+    promptEv = null; btn.hidden = true;
+  };
+}
+// A photo shared to Chroma from the gallery or another app arrives through the service worker.
+async function openShared() {
+  if (!/[?&]share=1/.test(location.search) || !('caches' in window)) return;
+  history.replaceState(null, '', location.pathname);
+  try {
+    const box = await caches.open('share-inbox'), r = await box.match('shared-photo');
+    if (!r) return;
+    const blob = await r.blob(); await box.delete('shared-photo');
+    await openBlob(blob, decodeURIComponent(r.headers.get('x-name') || 'Photo'));
+  } catch (e) { toast('Could not open the shared photo'); }
+}
+
 /* ───────── boot ───────── */
 async function init() {
   try {
@@ -3826,7 +4431,7 @@ async function init() {
   $('#heroCanvas').onclick = () => openSample($('#heroCard').dataset.look);
   file.onchange = () => { const f = file.files && file.files[0]; if (f) openBlob(f, f.name); };
 
-  $('#backBtn').onclick = () => { scheduleSave(); showView('home'); };
+  $('#backBtn').onclick = () => { if (Nav.guard) { Nav.leaving = true; history.back(); } else { flushSave(); showView('home'); } };
   $('#undoBtn').onclick = undo; $('#redoBtn').onclick = redo;
   $('#exportBtn').onclick = exportSheet;
   const cmp = $('#cmpBtn');
@@ -3844,7 +4449,7 @@ async function init() {
   $('#pickBar').addEventListener('click', e => {
     const a = e.target.closest('[data-a]'); if (!a) return; haptic();
     if (a.dataset.a === 'done') setPicking(false);
-    if (a.dataset.a === 'clear') { begin(); A.doc.subject = null; A.subject = { key: '', canvas: null, busy: null }; commit(); setPickStatus(); requestText(); }
+    if (a.dataset.a === 'clear') { begin(); A.doc.subject = null; A.subject = { key: '', canvas: null, busy: null }; commit(); setPickStatus(); requestText(); if (A.tab === 'cut') renderPanel(); }
   });
   setupStage();
 
@@ -3863,10 +4468,20 @@ async function init() {
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && f.type.startsWith('image/')) openBlob(f, f.name); });
 
+  setupAndroid();
   showView('home');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/localhost|127\.0\.0\.1/.test(location.hostname)) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+    // a new version took over: reload at once on the home screen, or the next time you get there
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      if (document.body.dataset.view === 'home') location.reload(); else A.reloadOnHome = true;
+    });
   }
+  openShared();
   // debug/testing hook
   window.chroma = { A, openBlob, openSample, params, LOOKS, findLook, onDocChanged, setTab, addText, renderExport, Subject,
     async openURL(url, look) { const b = await (await fetch(url)).blob(); await openBlob(b, 'Test'); if (look) { A.doc.look = look; onDocChanged(true); } } };
