@@ -394,6 +394,11 @@ body[data-tab="text"] #stage { cursor: default; }
   #panel { min-height: 0; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+/* crop: straighten / perspective switch */
+.crop-modes { margin: 10px 16px 0; }
+.crop-modes button { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12.5px; position: relative; }
+.crop-modes button.set::after { content: ''; position: absolute; top: 5px; right: 7px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent, #ffc94d); }
 </style>
 </head>
 <body data-view="home">
@@ -426,7 +431,7 @@ body[data-tab="text"] #stage { cursor: default; }
   <h3 class="sec">The Looks</h3>
   <div id="shelf"></div>
 
-  <p class="foot">37 looks, built from film stocks and cinema grading.<br>Your photos are processed on this device and never uploaded.</p>
+  <p class="foot">45 looks, built from film stocks, cinema grading and heritage architecture.<br>Your photos are processed on this device and never uploaded.</p>
 </main>
 
 <!-- EDITOR -->
@@ -489,7 +494,7 @@ const DEFAULTS = {
   temp: 0, tint: 0, vibrance: 0, saturation: 0, density: 0, hlDesat: 0, shDesat: 0, skin: 0, mono: 0,
   clarity: 0, sharpen: 0,
   // effects
-  texture: 0, dehaze: 0, halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, fringe: 0, letterbox: 0,
+  texture: 0, dehaze: 0, sky: 0, halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, fringe: 0, letterbox: 0,
 };
 
 // Ranges for clamping and for the UI.
@@ -498,11 +503,11 @@ const RANGE = {
   blacks: [-100, 100], fade: [0, 100], rolloff: [0, 100], temp: [-100, 100], tint: [-100, 100],
   vibrance: [-100, 100], saturation: [-100, 100], density: [0, 100], hlDesat: [0, 100], shDesat: [0, 100],
   skin: [0, 100], mono: [0, 100], clarity: [-100, 100], sharpen: [0, 100],
-  texture: [-100, 100], dehaze: [-100, 100], halation: [0, 100], bloom: [0, 100], mist: [0, 100], streak: [0, 100], grain: [0, 100], grainSize: [0, 100],
+  texture: [-100, 100], dehaze: [-100, 100], sky: [-100, 100], halation: [0, 100], bloom: [0, 100], mist: [0, 100], streak: [0, 100], grain: [0, 100], grainSize: [0, 100],
   vignette: [-100, 100], leak: [0, 100], fringe: [0, 100], letterbox: [0, 4],
 };
 
-const FX_KEYS = ['texture', 'dehaze', 'halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'fringe', 'letterbox'];
+const FX_KEYS = ['texture', 'dehaze', 'sky', 'halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'fringe', 'letterbox'];
 const LETTERBOX = [0, 2.39, 2.0, 1.85, 1.66];
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -680,7 +685,7 @@ const RATIOS = [
   { id: '3:4', label: '3:4', r: 3 / 4 }, { id: '9:16', label: '9:16', r: 9 / 16 }, { id: '16:9', label: '16:9', r: 16 / 9 },
   { id: '2.39', label: '2.39:1', r: 2.39 },
 ];
-function emptyGeo() { return { ratio: 'orig', rot: 0, flip: false, angle: 0, zoom: 1, cx: 0, cy: 0 }; }
+function emptyGeo() { return { ratio: 'orig', rot: 0, flip: false, angle: 0, zoom: 1, cx: 0, cy: 0, vert: 0, horiz: 0 }; }
 
 /* Returns {w, h, mat} where w×h is the output size for a source W×H, and mat (column-major mat3)
  * maps output uv (0..1, y-up) to source uv (y-up). */
@@ -713,16 +718,38 @@ function geometry(W, H, geo, maxLong) {
   const mul = (v) => [inv[0] * v[0] + inv[1] * v[1], inv[2] * v[0] + inv[3] * v[1]];
   let col0 = mul([A[0][0], A[1][0]]), col1 = mul([A[0][1], A[1][1]]), tt = mul(t);
   if (g.flip) { col0[0] = -col0[0]; col1[0] = -col1[0]; tt[0] = -tt[0]; }
-  const mat = new Float32Array([col0[0] / W, col0[1] / H, 0, col1[0] / W, col1[1] / H, 0, tt[0] / W + 0.5, tt[1] / H + 0.5, 1]);
+  let mat = new Float32Array([col0[0] / W, col0[1] / H, 0, col1[0] / W, col1[1] / H, 0, tt[0] / W + 0.5, tt[1] / H + 0.5, 1]);
+  const kv = clamp((g.vert || 0) / 100, -1, 1) * 0.8, kh = clamp((g.horiz || 0) / 100, -1, 1) * 0.8;
+  if (kv || kh) mat = mul3(mat, keystone(kv, kh));
   return { w, h, mat, cropW: cw, cropH: ch, mx, my };
 }
 
-if (typeof module !== 'undefined') module.exports = { DEFAULTS, RANGE, BANDS, resolveParams, curveLUT, spline, geometry, wbGains, hueAB, isNeutral, emptyAdj, emptyGeo };
+/* Perspective (keystone) as a homography on output uv, applied before the crop transform.
+ * kv > 0 widens the top of the frame, straightening verticals that converge when you tilt up at a building;
+ * kh does the same across. The result is scaled so the corners never sample outside the crop. */
+function keystone(kv, kh) {
+  const s = 1 / (1 + 0.5 * (Math.abs(kv) + Math.abs(kh)));
+  // T(.5) · H · S · T(-.5), H = [[1,0,0],[0,1,0],[kh,kv,1]] (column-major)
+  const T1 = [1, 0, 0, 0, 1, 0, 0.5, 0.5, 1], Hm = [1, 0, kh, 0, 1, kv, 0, 0, 1], S = [s, 0, 0, 0, s, 0, 0, 0, 1], T0 = [1, 0, 0, 0, 1, 0, -0.5, -0.5, 1];
+  return mul3(mul3(mul3(T1, Hm), S), T0);
+}
+function mul3(a, b) { // column-major 3×3: a·b
+  const r = new Float32Array(9);
+  for (let c = 0; c < 3; c++) for (let i = 0; i < 3; i++) r[c * 3 + i] = a[i] * b[c * 3] + a[3 + i] * b[c * 3 + 1] + a[6 + i] * b[c * 3 + 2];
+  return r;
+}
+/* Source uv for an output uv (handles the projective divide). */
+function geoMap(mat, u, v) {
+  const x = mat[0] * u + mat[3] * v + mat[6], y = mat[1] * u + mat[4] * v + mat[7], z = mat[2] * u + mat[5] * v + mat[8];
+  return [x / z, y / z];
+}
+
+if (typeof module !== 'undefined') module.exports = { DEFAULTS, RANGE, BANDS, FX_KEYS, resolveParams, curveLUT, spline, geometry, geoMap, keystone, wbGains, hueAB, isNeutral, emptyAdj, emptyGeo };
 
 ;
 // ── presets.js
 /* Chroma — the look library.
- * 37 looks in 7 collections. Each one is meant to move a photo somewhere distinctly different.
+ * 45 looks in 8 collections. Each one is meant to move a photo somewhere distinctly different.
  * hsl: { band: [hue° shift, saturation %, luminance] } · wheels: { sh|mid|hi|global: { h: hue°, s: 0–100 } }
  * curves: { m|r|g|b: [[x,y],…] } in 0–1
  */
@@ -733,6 +760,7 @@ const COLLECTIONS = [
   { id: 'creator', name: 'Creator', blurb: 'Signature creator styles' },
   { id: 'postcards', name: 'Postcards', blurb: 'Earthy street documentary · after Irfan Junejo' },
   { id: 'galli', name: 'Galli', blurb: 'Moody alleys, bold portraits · after Meeran Ali Khan' },
+  { id: 'heritage', name: 'Heritage', blurb: 'Mughal, Persian & colonial architecture' },
   { id: 'mood', name: 'Mood', blurb: 'Light, season and feeling' },
   { id: 'mono', name: 'Mono', blurb: 'Black & white, toned' },
 ];
@@ -1021,6 +1049,93 @@ const LOOKS = [
     texture: 30, vignette: -10,
   },
 
+  /* ───────────── HERITAGE (measured from architecture photography: Lahore, Karachi, Isfahan, Jaipur, London) ─────────────
+   * Badshahi frames: high key (median L ≈ 0.7–0.8), warm red-orange shadows, cool sky highlights, moderate chroma.
+   * Wazir Khan tiles: the most saturated set (C90 ≈ 0.18), golden mids, heavy vignette on interiors.
+   * Empress Market: lifted blacks (p1 ≈ 0.2), compressed whites (p99 ≈ 0.71), olive-yellow cast — a faded postcard.
+   * Isfahan / Jaipur: the highest fine texture of all, golden 45–85° hues. London: near-monochrome, matte blacks.
+   * The pro workflow they share: tone first, cool and deepen the sky separately, warm the stone without letting it go orange. */
+  {
+    id: 'badshahi', name: 'Badshahi', c: 'heritage',
+    ref: 'Mughal red sandstone and white marble, Lahore',
+    note: 'Bright and clean, like the best Badshahi frames. Red sandstone carries rich terracotta, marble domes stay pure white without going grey, and the sky turns a deep, clean blue. Shadows keep their warmth, highlights stay airy, and texture brings out the inlay and carved panels.',
+    exposure: 0.08, contrast: 16, highlights: -38, shadows: 20, whites: 10, blacks: -8, rolloff: 40, temp: 3, vibrance: 18, saturation: -2, density: 18, skin: 60, clarity: 12,
+    wheels: { sh: { h: 18, s: 10 }, hi: { h: 215, s: 5 } },
+    hsl: { red: [4, 18, -6], orange: [-4, 14, -4], yellow: [-10, -25, 4], green: [-25, -45, -8], aqua: [22, -10, -10], blue: [-6, 22, -20], purple: [-20, -20, 0] },
+    curves: { m: [[0, 0.02], [0.25, 0.23], [0.5, 0.52], [0.8, 0.82], [1, 0.97]] },
+    texture: 35, dehaze: 12, sky: 40, vignette: -14, grain: 6,
+  },
+  {
+    id: 'kashi', name: 'Kashi Kari', c: 'heritage',
+    ref: 'Glazed tilework and frescoes, after Wazir Khan Mosque',
+    note: 'For tile mosaics, frescoes and painted ceilings. Turquoise, lapis, saffron and green get their colour back and stay cleanly separated, while brick and skin stay natural. Fine detail is lifted hard so every hand-painted line reads, and the edges darken gently to frame the pattern.',
+    contrast: 20, highlights: -30, shadows: 14, blacks: -10, rolloff: 35, temp: 4, vibrance: 30, saturation: 4, density: 26, skin: 70, clarity: 16,
+    wheels: { sh: { h: 205, s: 8 }, mid: { h: 40, s: 6 }, hi: { h: 45, s: 8 } },
+    hsl: { aqua: [-6, 35, -8], blue: [-8, 30, -12], yellow: [-8, 22, -4], green: [8, 18, -8], orange: [0, 10, -4], red: [4, 8, -6] },
+    curves: { m: [[0, 0.02], [0.25, 0.22], [0.5, 0.5], [0.78, 0.8], [1, 0.96]] },
+    texture: 55, dehaze: 10, vignette: -26, grain: 6,
+  },
+  {
+    id: 'shahi-qila', name: 'Shahi Qila', c: 'heritage',
+    ref: 'Late-afternoon sun on fort walls, Lahore',
+    note: 'Golden hour, even if you shot at noon. Light turns honey-gold, the sky warms to amber, shadows go a rich chocolate-brown instead of grey, and highlights bloom softly as if the sun were low. Brick walls glow; blues are pulled down so nothing breaks the warmth.',
+    exposure: 0.04, contrast: 18, highlights: -40, shadows: 8, blacks: -12, rolloff: 55, temp: 24, tint: 3, vibrance: 10, saturation: -8, density: 30, skin: 55, clarity: 10,
+    wheels: { sh: { h: 22, s: 18 }, mid: { h: 36, s: 14 }, hi: { h: 44, s: 22 } },
+    hsl: { orange: [-2, 12, 0], yellow: [-12, 0, 0], red: [6, 4, -6], green: [-30, -55, -10], aqua: [-25, -60, -6], blue: [-30, -55, -10] },
+    curves: { m: [[0, 0.03], [0.22, 0.2], [0.5, 0.51], [0.8, 0.8], [1, 0.93]] },
+    texture: 30, sky: -45, bloom: 14, vignette: -24, grain: 8,
+  },
+  {
+    id: 'saddar', name: 'Saddar', c: 'heritage',
+    ref: 'Colonial stone and old signboards, Karachi',
+    note: 'A faded colonial postcard for Empress Market, Frere Hall and the Saddar streets. The yellow Jodhpur stone turns soft ochre, blacks lift to a dusty matte, whites are held down like old paper, and a faint olive cast sits in the mids. Texture brings out weathered stone and peeling paint.',
+    contrast: 6, highlights: -30, shadows: 16, rolloff: 50, fade: 14, temp: 8, tint: -6, saturation: -18, density: 22, skin: 55, clarity: 12, hlDesat: 20,
+    wheels: { sh: { h: 175, s: 6 }, mid: { h: 62, s: 12 }, hi: { h: 48, s: 10 } },
+    hsl: { yellow: [-6, 8, -2], orange: [-2, 6, -4], red: [0, -6, -4], green: [-18, -45, -6], aqua: [-6, -40, 0], blue: [-8, -45, 4] },
+    curves: { m: [[0, 0.07], [0.25, 0.26], [0.5, 0.5], [0.8, 0.76], [1, 0.86]] },
+    texture: 40, vignette: -20, grain: 16, grainSize: 40,
+  },
+  {
+    id: 'isfahan', name: 'Isfahan', c: 'heritage',
+    ref: 'Persian tile domes in turquoise and gold',
+    note: 'Turquoise and gold, the palette of Isfahan’s domes and iwans. Blues and greens are drawn together into one clear turquoise, warm tones become honeyed gold, and shadows stay open so muqarnas vaults show their depth. Strong texture for mosaic detail.',
+    contrast: 14, highlights: -32, shadows: 22, blacks: 4, rolloff: 40, temp: 6, vibrance: 22, saturation: -4, density: 24, skin: 60, clarity: 14,
+    wheels: { sh: { h: 190, s: 10 }, mid: { h: 42, s: 8 }, hi: { h: 46, s: 12 } },
+    hsl: { blue: [-22, 25, -6], aqua: [-8, 32, -4], green: [32, -10, -6], yellow: [-14, 10, 0], orange: [4, 8, 0], red: [10, -10, 0], purple: [-30, -30, 0] },
+    curves: { m: [[0, 0.04], [0.25, 0.24], [0.5, 0.51], [0.8, 0.8], [1, 0.95]] },
+    texture: 50, dehaze: 8, vignette: -18, grain: 6,
+  },
+  {
+    id: 'pink-city', name: 'Pink City', c: 'heritage',
+    ref: 'Rose sandstone palaces, Jaipur',
+    note: 'For Rajput palaces and havelis. Terracotta and sandstone shift toward rose and salmon, highlights warm to a soft peach, and the sky is cooled slightly to powder blue so the pink stands out. High texture brings out every jharokha lattice.',
+    exposure: 0.06, contrast: 12, highlights: -34, shadows: 18, rolloff: 45, temp: 5, tint: 4, vibrance: 10, saturation: -8, density: 16, skin: 70, clarity: 10,
+    wheels: { sh: { h: 350, s: 6 }, mid: { h: 10, s: 5 }, hi: { h: 28, s: 9 } },
+    hsl: { red: [-4, -6, 8], orange: [-9, 0, 6], yellow: [-10, -20, 4], green: [-25, -45, 0], aqua: [-14, -15, 6], blue: [-18, -10, 6], magenta: [0, 6, 4] },
+    curves: { m: [[0, 0.03], [0.25, 0.25], [0.5, 0.52], [0.8, 0.82], [1, 0.96]] },
+    texture: 45, sky: 15, vignette: -14, grain: 6,
+  },
+  {
+    id: 'portland', name: 'Portland Stone', c: 'heritage',
+    ref: 'Overcast London: limestone, brick and wet streets',
+    note: 'The muted London look. Colour drains toward silver-grey, limestone goes cool and chalky, blacks lift into a soft matte, and only the reds survive: brick, buses, post boxes. Clarity and texture give stone and slate a crisp, tactile feel.',
+    contrast: 12, highlights: -26, shadows: 14, blacks: 6, rolloff: 40, temp: -6, saturation: -45, density: 14, skin: 50, clarity: 20, hlDesat: 25,
+    wheels: { sh: { h: 205, s: 10 }, mid: { h: 200, s: 4 }, hi: { h: 40, s: 5 } },
+    hsl: { red: [2, 40, -6], orange: [0, 6, 0], yellow: [-10, -40, 0], green: [-25, -60, -6], aqua: [0, -30, 0], blue: [0, -20, -6] },
+    curves: { m: [[0, 0.07], [0.25, 0.25], [0.5, 0.5], [0.8, 0.8], [1, 0.94]] },
+    texture: 35, vignette: -18, grain: 12,
+  },
+  {
+    id: 'minar-nights', name: 'Minar Nights', c: 'heritage',
+    ref: 'Floodlit domes and minarets at blue hour',
+    note: 'For monuments lit at night: Badshahi, Minar-e-Pakistan, Mazar-e-Quaid. Floodlit stone glows sodium gold, the sky drops to a deep ink blue, blacks stay clean, and lights get a soft bloom. Mixed-colour light is unified into one blue-and-gold palette.',
+    contrast: 22, highlights: -34, shadows: 4, blacks: -18, rolloff: 50, temp: -6, vibrance: 18, saturation: -6, density: 28, skin: 45, clarity: 8,
+    wheels: { sh: { h: 222, s: 30 }, mid: { h: 215, s: 6 }, hi: { h: 40, s: 20 } },
+    hsl: { orange: [-4, 18, 2], yellow: [-16, 10, 0], red: [10, 0, -4], green: [40, -50, -10], aqua: [20, -10, -10], blue: [-4, 20, -16], purple: [-25, -30, -8], magenta: [-40, -40, 0] },
+    curves: { m: [[0, 0], [0.2, 0.16], [0.5, 0.5], [0.8, 0.82], [1, 0.97]] },
+    bloom: 20, halation: 8, vignette: -24, grain: 10,
+  },
+
   /* ───────────── MOOD ───────────── */
   {
     id: 'golden-hour', name: 'Golden Hour', c: 'mood',
@@ -1111,6 +1226,7 @@ const LOOKS = [
 const EFFECTS = [
   { key: 'texture', label: 'Texture', icon: 'texture', tip: 'Fine surface detail. Minus smooths' },
   { key: 'dehaze', label: 'Dehaze', icon: 'dehaze', tip: 'Cut haze, deepen skies. Minus adds atmosphere' },
+  { key: 'sky', label: 'Sky', icon: 'sky', tip: 'Deepen a blue sky, buildings protected. Minus turns it golden' },
   { key: 'halation', label: 'Halation', icon: 'halation', tip: 'Red film glow around lights' },
   { key: 'bloom', label: 'Bloom', icon: 'bloom', tip: 'Soft light spill from highlights' },
   { key: 'mist', label: 'Mist', icon: 'mist', tip: 'Black Pro‑Mist diffusion' },
@@ -1162,22 +1278,55 @@ float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 float hash(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 `;
 
+
+// OKLab (linear sRGB in/out) and the sky classifier, shared by the down and grade passes.
+const GLSL_OKLAB = `
+float cbrt(float x){ return sign(x)*pow(abs(x), 1.0/3.0); }
+vec3 lin2lab(vec3 c){
+  float l = cbrt(0.4122214708*c.r + 0.5363325363*c.g + 0.0514459929*c.b);
+  float m = cbrt(0.2119034982*c.r + 0.6806995451*c.g + 0.1073969566*c.b);
+  float s = cbrt(0.0883024619*c.r + 0.2817188376*c.g + 0.6299787005*c.b);
+  return vec3(0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
+              1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
+              0.0259040371*l + 0.7827717662*m - 0.8086757660*s);
+}
+vec3 lab2lin(vec3 c){
+  float l = c.x + 0.3963377774*c.y + 0.2158037573*c.z;
+  float m = c.x - 0.1055613458*c.y - 0.0638541728*c.z;
+  float s = c.x - 0.0894841775*c.y - 1.2914855480*c.z;
+  l = l*l*l; m = m*m*m; s = s*s*s;
+  return vec3( 4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
+              -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
+              -0.0041960863*l - 0.7034186147*m + 1.7076147010*s);
+}
+float hueDist(float h, float c){ return abs(mod(h - c + 540.0, 360.0) - 180.0); }
+// warm stone, brick, sandstone, skin: anything the sky filter must never touch
+float warmness(vec3 lab){ float C = length(lab.yz), h = degrees(atan(lab.z, lab.y)); if(h < 0.0) h += 360.0;
+  return (1.0 - smoothstep(30.0, 60.0, hueDist(h, 60.0))) * smoothstep(0.01, 0.035, C); }
+// sky-like colour: blue to cyan, or pale overcast grey, reasonably bright
+float skyLike(vec3 lab){ float C = length(lab.yz), h = degrees(atan(lab.z, lab.y)); if(h < 0.0) h += 360.0;
+  float blue = (1.0 - smoothstep(50.0, 115.0, hueDist(h, 235.0))) * smoothstep(0.004, 0.03, C);
+  float pale = (1.0 - smoothstep(0.012, 0.035, C)) * 0.5;
+  return clamp(max(blue, pale) - 1.4*warmness(lab), 0.0, 1.0) * smoothstep(0.3, 0.6, lab.x); }
+`;
+
 const GLSL_KNEE = `
 vec3 knee(vec3 c){ float y = luma(c); float k = smoothstep(0.5, 1.0, y); return s2l(c) * k * k; }
 `;
 
 // Downsample source (through crop geometry) to a small perceptual-luma map for clarity.
-const GLSL_DOWN = GLSL_COMMON + `
+const GLSL_DOWN = GLSL_COMMON + GLSL_OKLAB + `
 uniform sampler2D u_src; uniform mat3 u_geo; uniform vec2 u_step;
+vec2 G(vec2 uv){ vec3 p = u_geo * vec3(uv, 1.0); return p.xy / p.z; }
 void main(){
   vec3 acc = vec3(0.0);
   for(int i=0;i<4;i++){
     vec2 off = vec2(i==0||i==2 ? -1.0 : 1.0, i<2 ? -1.0 : 1.0) * u_step * 0.5;
-    acc += texture(u_src, (u_geo * vec3(v_uv + off, 1.0)).xy).rgb;
+    acc += texture(u_src, G(v_uv + off)).rgb;
   }
   vec3 l = s2l(acc*0.25);
   float y = luma(l), mn = min(l.r, min(l.g, l.b));
-  o = vec4(pow(y, 1.0/2.2), pow(mn, 1.0/2.2), 0.0, 1.0); // R: luma for clarity · G: dark channel for dehaze
+  o = vec4(pow(y, 1.0/2.2), pow(mn, 1.0/2.2), skyLike(lin2lab(l)), 1.0); // R: luma for clarity · G: dark channel for dehaze · B: sky mask
 }`;
 
 const GLSL_BLUR = GLSL_COMMON + `
@@ -1220,7 +1369,7 @@ void main(){
   o = vec4(acc, luma(acc));
 }`;
 
-const GLSL_GRADE = GLSL_COMMON + `
+const GLSL_GRADE = GLSL_COMMON + GLSL_OKLAB + `
 uniform sampler2D u_src;
 uniform sampler2D u_clar;
 uniform sampler2D u_curve;
@@ -1229,7 +1378,7 @@ uniform vec2 u_outSize;
 uniform vec3 u_wb;
 uniform float u_exposure;
 uniform mat3 u_mixer;
-uniform float u_clarity, u_sharpen, u_rolloff, u_texture, u_texR, u_dehaze;
+uniform float u_clarity, u_sharpen, u_rolloff, u_texture, u_texR, u_dehaze, u_sky;
 uniform vec4 u_tone;      // highlights, shadows, whites, blacks (−1..1)
 uniform float u_contrast; // exponent
 uniform float u_fade;
@@ -1242,24 +1391,7 @@ uniform float u_bandL[8];
 uniform float u_neutral;
 
 const float PI = 3.14159265;
-float cbrt(float x){ return sign(x)*pow(abs(x), 1.0/3.0); }
-vec3 lin2lab(vec3 c){
-  float l = cbrt(0.4122214708*c.r + 0.5363325363*c.g + 0.0514459929*c.b);
-  float m = cbrt(0.2119034982*c.r + 0.6806995451*c.g + 0.1073969566*c.b);
-  float s = cbrt(0.0883024619*c.r + 0.2817188376*c.g + 0.6299787005*c.b);
-  return vec3(0.2104542553*l + 0.7936177850*m - 0.0040720468*s,
-              1.9779984951*l - 2.4285922050*m + 0.4505937099*s,
-              0.0259040371*l + 0.7827717662*m - 0.8086757660*s);
-}
-vec3 lab2lin(vec3 c){
-  float l = c.x + 0.3963377774*c.y + 0.2158037573*c.z;
-  float m = c.x - 0.1055613458*c.y - 0.0638541728*c.z;
-  float s = c.x - 0.0894841775*c.y - 1.2914855480*c.z;
-  l = l*l*l; m = m*m*m; s = s*s*s;
-  return vec3( 4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
-              -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
-              -0.0041960863*l - 0.7034186147*m + 1.7076147010*s);
-}
+vec2 G(vec2 uv){ vec3 p = u_geo * vec3(uv, 1.0); return p.xy / p.z; }
 bool inGamut(vec3 c){ return all(greaterThanEqual(c, vec3(-0.0005))) && all(lessThanEqual(c, vec3(1.0005))); }
 vec3 gamutMap(vec3 lab){
   lab.x = clamp(lab.x, 0.0, 1.0);
@@ -1289,7 +1421,7 @@ float skinMask(float L, float C, float h){
 }
 
 void main(){
-  vec2 suv = (u_geo * vec3(v_uv, 1.0)).xy;
+  vec2 suv = G(v_uv);
   vec3 v = texture(u_src, suv).rgb;
   if(u_neutral > 0.5){ o = vec4(v, 1.0); return; }
 
@@ -1297,8 +1429,8 @@ void main(){
   // Positive lifts fine surface grain (stone, asphalt, fabric); negative smooths it.
   float texGain = 0.0;
   if(u_texture != 0.0){
-    vec2 rx = (u_geo * vec3(u_texR/u_outSize.x, 0.0, 0.0)).xy;
-    vec2 ry = (u_geo * vec3(0.0, u_texR/u_outSize.y, 0.0)).xy;
+    vec2 rx = G(v_uv + vec2(u_texR/u_outSize.x, 0.0)) - suv;
+    vec2 ry = G(v_uv + vec2(0.0, u_texR/u_outSize.y)) - suv;
     vec2 qa = (rx + ry) * 1.5, qb = (rx - ry) * 1.5;
     float nb = luma(s2l(texture(u_src, suv+rx).rgb)) + luma(s2l(texture(u_src, suv-rx).rgb))
              + luma(s2l(texture(u_src, suv+ry).rgb)) + luma(s2l(texture(u_src, suv-ry).rgb))
@@ -1316,8 +1448,8 @@ void main(){
 
   // ---- sharpen (luma, at output-pixel scale)
   if(u_sharpen > 0.0){
-    vec2 dx = (u_geo * vec3(1.0/u_outSize.x, 0.0, 0.0)).xy;
-    vec2 dy = (u_geo * vec3(0.0, 1.0/u_outSize.y, 0.0)).xy;
+    vec2 dx = G(v_uv + vec2(1.0/u_outSize.x, 0.0)) - suv;
+    vec2 dy = G(v_uv + vec2(0.0, 1.0/u_outSize.y)) - suv;
     vec3 n = texture(u_src, suv+dx).rgb + texture(u_src, suv-dx).rgb + texture(u_src, suv+dy).rgb + texture(u_src, suv-dy).rgb;
     float d = luma(v) - luma(n*0.25);
     v += clamp(d * u_sharpen * 2.2, -0.12, 0.12);
@@ -1343,6 +1475,30 @@ void main(){
     } else {
       float k = -u_dehaze;
       lin = mix(lin, vec3(0.46) + lin*0.25, k*0.32);
+    }
+  }
+
+  // ---- sky: a graduated, colour-aware sky filter. The mask is the top of the frame × sky-like colour
+  // (blue, or pale overcast) × brightness, minus warm hues so sandstone, brick and marble are protected.
+  // Positive deepens and cools the sky like a polariser + grad ND; negative warms it toward golden hour.
+  if(u_sky != 0.0){
+    vec3 sl = lin2lab(lin);
+    float sC = length(sl.yz);
+    // smooth low-res mask (no blotches in noisy skies), gated per pixel so the edge never spills onto stone;
+    float gate = (1.0 - warmness(sl)) * smoothstep(0.22, 0.45, sl.x);
+    // the per-pixel term fills the blur's falloff right up to edges, so towers get no halo
+    float m = max(texture(u_clar, v_uv).b, skyLike(sl)) * gate * smoothstep(0.2, 0.85, v_uv.y);
+    if(m > 0.0){
+      if(u_sky > 0.0){
+        float k = u_sky * m;
+        sl.x *= 1.0 - 0.26*k;
+        sl.yz = sl.yz*(1.0 + 0.45*k) + vec2(-0.342, -0.940)*0.04*k;   // toward OKLab hue ≈ 250°
+      } else {
+        float k = -u_sky * m;
+        sl.x *= 1.0 - 0.08*k;
+        sl.yz = mix(sl.yz, vec2(0.47, 0.883)*max(sC, 0.03)*1.6 + vec2(0.47, 0.883)*0.02, 0.6*k);   // amber ≈ 62°
+      }
+      lin = max(lab2lin(sl), 0.0);
     }
   }
 
@@ -1669,7 +1825,7 @@ class Renderer {
 
     // clarity map
     let clar = null;
-    if (!neutral && (P.clarity || P.dehaze)) {
+    if (!neutral && (P.clarity || P.dehaze || P.sky)) {
       const k = Math.min(1, 320 / long), cw = Math.max(2, Math.round(w * k)), ch = Math.max(2, Math.round(h * k));
       const A = this._target('clarA', cw, ch), B = this._target('clarB', cw, ch), s = 2.6 * (Math.max(cw, ch) / 320);
       this._pass('down', A, cw, ch, { u_src: this.src }, { u_geo: mat, u_step: [1 / cw, 1 / ch] });
@@ -1685,7 +1841,7 @@ class Renderer {
       u_geo: mat, u_outSize: [w, h], u_wb: wb, u_exposure: P.exposure,
       u_mixer: P.mixer ? new Float32Array([P.mixer[0][0], P.mixer[1][0], P.mixer[2][0], P.mixer[0][1], P.mixer[1][1], P.mixer[2][1], P.mixer[0][2], P.mixer[1][2], P.mixer[2][2]]) : new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
       u_clarity: P.clarity / 100, u_sharpen: P.sharpen / 100, u_rolloff: P.rolloff / 100,
-      u_texture: P.texture / 100, u_dehaze: P.dehaze / 100, u_texR: Math.max(1, long / 1000),
+      u_texture: P.texture / 100, u_dehaze: P.dehaze / 100, u_sky: P.sky / 100, u_texR: Math.max(1, long / 1000),
       u_tone: [P.highlights / 100, P.shadows / 100, P.whites / 100, P.blacks / 100],
       u_contrast: Math.exp((P.contrast / 100) * 0.85), u_fade: P.fade / 100,
       u_vib: P.vibrance / 100, u_sat: P.saturation / 100, u_density: P.density / 100,
@@ -2249,6 +2405,9 @@ const ICONS = {
   shDesat: '<circle cx="12" cy="12" r="8"/><path d="M6 12.5h12M7 16h10" opacity=".5"/>',
   // effects
   texture: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M7 8l2-1.5M11.5 7.5l2 1M16 7l1.5 1.5M7.5 12.5l1.5 1M12 12l1.5-1.5M15.5 13l2 .5M7 17l2-1M12 16.5l1.5 1M16 16.5l1.5-1"/>',
+  sky: '<path d="M3.5 4.5h17v15h-17z" opacity=".35"/><path d="M3.5 4.5h17v6.5h-17z" fill="currentColor" stroke="none" opacity=".45"/><path d="M6 19.5v-5l2.5-2 2.5 2v5M13 19.5v-7.5h1.2v-1.6h1.6v1.6H17v7.5"/>',
+  persp: '<path d="M7 4h10l3 16H4z"/><path d="M12 4v16" opacity=".45"/>',
+  perspH: '<path d="M4 7v10l16 3V4z"/><path d="M4 12h16" opacity=".45"/>',
   dehaze: '<circle cx="12" cy="10" r="4"/><path d="M12 2.5v1.5M4.5 10H3M21 10h-1.5M6.6 4.6l1 1M17.4 4.6l-1 1"/><path d="M4 17h16M7 20.5h10" opacity=".45"/>',
   halation: '<circle cx="12" cy="12" r="3.2" fill="currentColor"/><circle cx="12" cy="12" r="6.5" opacity=".55"/><circle cx="12" cy="12" r="9.5" opacity=".25"/>',
   bloom: '<circle cx="12" cy="12" r="4.5"/><path d="M12 1.5v3M12 19.5v3M1.5 12h3M19.5 12h3" opacity=".6"/><circle cx="12" cy="12" r="8" opacity=".25"/>',
@@ -2852,11 +3011,25 @@ function panelCrop(p) {
   p._refresh = [];
   const G = A.doc.geo;
   const top = el(`<div class="tool-top"></div>`);
+  // one ruler at a time: straighten, or perspective (vertical / horizontal keystone)
+  const TOOLS = [
+    { k: 'angle', label: 'Straighten', min: -45, max: 45, step: 0.1, fmt: v => (v > 0 ? '+' : '') + v.toFixed(1) + '°' },
+    { k: 'vert', label: 'Vertical', hint: 'Straighten leaning buildings', min: -100, max: 100, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) },
+    { k: 'horiz', label: 'Horizontal', hint: 'Square up a façade shot from the side', min: -100, max: 100, step: 1, fmt: v => (v > 0 ? '+' : '') + Math.round(v) },
+  ];
+  const cur = TOOLS.find(t => t.k === A.cropTool) || TOOLS[0];
   top.append(ruler({
-    label: 'Straighten', min: -45, max: 45, value: G.angle, zero: 0, step: 0.1, format: v => (v > 0 ? '+' : '') + v.toFixed(1) + '°',
-    onStart: begin, onInput: v => { G.angle = v; requestRender(); }, onEnd: () => { commit(); A.thumbsKey = ''; },
-    onReset: () => { begin(); G.angle = 0; commit(); renderPanel(); requestRender(); },
+    label: cur.label, hint: cur.hint, min: cur.min, max: cur.max, value: G[cur.k] || 0, zero: 0, step: cur.step, format: cur.fmt,
+    onStart: begin, onInput: v => { G[cur.k] = v; requestRender(); }, onEnd: () => { commit(); A.thumbsKey = ''; },
+    onReset: () => { begin(); G[cur.k] = 0; commit(); A.thumbsKey = ''; renderPanel(); requestRender(); },
   }));
+  const modes = el(`<div class="seg crop-modes"></div>`);
+  [['angle', 'Straighten', 'rotate'], ['vert', 'Vertical', 'persp'], ['horiz', 'Horizontal', 'perspH']].forEach(([k, label, ic]) => {
+    const b = el(`<button class="${cur.k === k ? 'on' : ''} ${G[k] ? 'set' : ''}">${icon(ic, 16)}<span>${label}</span></button>`);
+    b.onclick = () => { A.cropTool = k; haptic(); renderPanel(); };
+    modes.append(b);
+  });
+  top.append(modes);
   const ratios = el(`<div class="chips scroller"></div>`);
   RATIOS.forEach(r => {
     const b = el(`<button class="chip ${G.ratio === r.id ? 'on' : ''}">${r.label}</button>`);
