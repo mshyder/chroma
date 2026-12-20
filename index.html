@@ -1751,8 +1751,16 @@ const FONTS = {
   mono:   { family: 'Space Mono', file: 'space-mono-bold', weight: '700', label: 'Mono' },
   script: { family: 'Mrs Saint Delafield', file: 'mrs-saint-delafield', label: 'Script' },
   gothic: { family: 'Pirata One', file: 'pirata-one', label: 'Gothic' },
-  urdu:   { family: 'Noto Nastaliq Urdu', file: 'noto-nastaliq-urdu', label: 'اردو', rtl: true },
+  urdu:   { family: 'Noto Nastaliq Urdu', file: 'noto-nastaliq-urdu', label: 'نستعلیق', rtl: true, lazy: true },
+  urduBold: { family: 'Noto Nastaliq Urdu', file: 'noto-nastaliq-urdu-bold', weight: '700', label: 'نستعلیق بولڈ', rtl: true, lazy: true },
+  gulzar: { family: 'Gulzar', file: 'gulzar', label: 'گلزار', rtl: true, lazy: true },
+  kufi:   { family: 'Noto Kufi Arabic', file: 'noto-kufi-arabic', weight: '100 900', label: 'کوفی', rtl: true, lazy: true },
+  lalezar: { family: 'Lalezar', file: 'lalezar', label: 'لالہ زار', rtl: true, lazy: true },
+  rakkas: { family: 'Rakkas', file: 'rakkas', label: 'رقاص', rtl: true, lazy: true },
+  ruqaa:  { family: 'Aref Ruqaa', file: 'aref-ruqaa-bold', weight: '700', label: 'رقعہ', rtl: true, lazy: true },
+  blaka:  { family: 'Blaka', file: 'blaka', label: 'بلاکا', rtl: true, lazy: true },
 };
+const isRTL = s => /[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]/.test(s);
 
 const stampDate = (d = new Date()) => `'${String(d.getFullYear()).slice(2)} ${String(d.getMonth() + 1).padStart(2, ' ')} ${String(d.getDate()).padStart(2, ' ')}`;
 
@@ -1771,8 +1779,6 @@ const TEXT_STYLES = [
     tip: 'Glowing film-camera date' },
   { id: 'signature', name: 'Signature', font: 'script', text: 'Karachi', size: 0.17, lh: 1, color: '#f2e0b8', y: 0.78, rot: -7, shadow: 'soft',
     tip: 'Handwritten signature' },
-  { id: 'nastaliq', name: 'Nastaliq', font: 'urdu', text: 'کراچی', size: 0.12, lh: 1.9, color: '#f7efe0', y: 0.76, shadow: 'soft',
-    tip: 'Urdu calligraphy' },
   { id: 'knockout', name: 'Knockout', font: 'anton', upper: true, text: 'WANDER', fit: 0.86, lh: 0.88, mode: 'knockout', color: '#0b0b0c', opacity: 0.86, y: 0.5,
     tip: 'Photo shows through the letters' },
   { id: 'echo', name: 'Echo', font: 'anton', upper: true, text: 'STREETS', fit: 0.78, lh: 0.9, mode: 'echo', color: '#ffffff', y: 0.5,
@@ -1785,8 +1791,36 @@ const TEXT_STYLES = [
     tip: 'Frosted-glass location pill' },
   { id: 'orbit', name: 'Orbit', font: 'inter', weight: 650, upper: true, text: 'Shot on Chroma • Shot on Chroma • ', size: 0.026, track: 0.22, mode: 'orbit', color: '#ffffff', x: 0.8, y: 0.17,
     tip: 'Circular badge' },
+
+  /* ── اردو · Urdu ── */
+  { id: 'shayari', g: 'urdu', name: 'Shayari', ur: 'شاعری', font: 'gulzar', text: 'ہزاروں خواہشیں ایسی کہ ہر خواہش پہ دم نکلے\nبہت نکلے مرے ارمان لیکن پھر بھی کم نکلے',
+    size: 0.05, lh: 2.15, mode: 'couplet', color: '#f6ecd8', y: 0.8, shadow: 'soft', tip: 'Poetry couplet with an ornament (Ghalib)' },
+  { id: 'nastaliq', g: 'urdu', name: 'Nastaliq', ur: 'نستعلیق', font: 'urduBold', text: 'کراچی', size: 0.13, lh: 1.9, color: '#f7efe0', y: 0.76, shadow: 'soft',
+    tip: 'Classic Nastaliq calligraphy' },
+  { id: 'urduCover', g: 'urdu', name: 'Urdu Cover', ur: 'سرورق', font: 'kufi', weight: 900, text: 'لاہور', fit: 0.84, lh: 1.5, color: '#f4eee4', y: 0.27, behind: true,
+    tip: 'Giant Urdu title behind your subject' },
+  { id: 'truck', g: 'urdu', name: 'Truck Art', ur: 'ٹرک آرٹ', font: 'lalezar', text: 'دیکھ مگر پیار سے', fit: 0.8, lh: 1.6, mode: 'truck', color: '#ffd23f', y: 0.5,
+    tip: 'Pakistani truck-art lettering' },
+  { id: 'lollywood', g: 'urdu', name: 'Lollywood', ur: 'لالی وڈ', font: 'rakkas', text: 'عشق', fit: 0.6, lh: 1.6, mode: 'poster', color: '#ffd23f', y: 0.5,
+    tip: 'Retro Pakistani film-poster title' },
+  { id: 'neonUrdu', g: 'urdu', name: 'Neon', ur: 'نیون', font: 'kufi', weight: 600, text: 'چائے', fit: 0.5, lh: 1.6, mode: 'neon', color: '#ff4fd8', y: 0.5,
+    tip: 'Glowing neon-sign Urdu' },
+  { id: 'bilingual', g: 'urdu', name: 'Bilingual', ur: 'دو زبانی', font: 'kufi', weight: 800, text: 'کراچی\nKarachi', fit: 0.6, lh: 1.5, mode: 'bilingual', color: '#ffffff', y: 0.5, shadow: 'soft',
+    tip: 'Urdu title with an English line under it' },
+  { id: 'ruqaa', g: 'urdu', name: 'Handwritten', ur: 'تحریر', font: 'ruqaa', text: 'سفر جاری ہے', size: 0.11, lh: 1.7, color: '#f2e0b8', y: 0.78, rot: -5, shadow: 'soft',
+    tip: 'Handwritten Ruqaa note' },
+  { id: 'urduSub', g: 'urdu', name: 'Urdu Subtitle', ur: 'سب ٹائٹل', font: 'urdu', text: 'یہ جگہ میں نے کبھی کسی کو نہیں بتائی۔', size: 0.042, lh: 2.0, wrap: 0.86, color: '#fff6d8', y: 0.9, shadow: 'subtitle',
+    tip: 'Cinema subtitle in Nastaliq' },
+  { id: 'urduKnock', g: 'urdu', name: 'Urdu Knockout', ur: 'کٹ آؤٹ', font: 'lalezar', text: 'خواب', fit: 0.78, lh: 1.5, mode: 'knockout', color: '#0b0b0c', opacity: 0.86, y: 0.5,
+    tip: 'Photo shows through Urdu letters' },
+  { id: 'urduGothic', g: 'urdu', name: 'Street Gothic', ur: 'گوتھک', font: 'blaka', text: 'شہر', fit: 0.55, lh: 1.5, color: '#ffffff', y: 0.2, shadow: 'soft',
+    tip: 'Streetwear blackletter in Urdu' },
 ];
-const TEXT_COLORS = ['#ffffff', '#f4eee4', '#f2e0b8', '#ffc94d', '#ff8a2a', '#e5483a', '#f4a6b8', '#9fe3c8', '#86b7ff', '#0b0b0c'];
+const TEXT_GROUPS = [{ id: 'latin', name: 'Trending' }, { id: 'urdu', name: 'اردو  Urdu' }];
+const groupOf = st => st.g || 'latin';
+const TEXT_COLORS = ['#ffffff', '#f4eee4', '#f2e0b8', '#ffd23f', '#ffc94d', '#ff8a2a', '#e5483a', '#f4a6b8', '#ff4fd8', '#9fe3c8', '#4fe3ff', '#86b7ff', '#0b0b0c'];
+const hexRGB = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const mixHex = (a, b, t) => { const A = hexRGB(a), B = hexRGB(b); return '#' + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const styleOf = id => TEXT_STYLES.find(s => s.id === id) || TEXT_STYLES[0];
 
 function newTextLayer(styleId, over) {
@@ -1856,14 +1890,21 @@ function wrapLines(ctx, lines, maxW, tp) {
   return out;
 }
 const rtlFont = L => !!(FONTS[L.font] || {}).rtl;
+// The style's weight applies to its own font, or to any variable font.
+function layerWeight(L) {
+  const st = styleOf(L.style), F = FONTS[L.font] || {};
+  return L.font === st.font || (F.weight || '').includes(' ') ? st.weight : undefined;
+}
 const trackOf = L => rtlFont(L) ? 0 : (L.track || 0);
 
 // Effective size: fitted styles size themselves to the text until the user resizes.
 function layerSize(L) {
   if (!L.fit) return L.size;
   const ctx = mctx(), st = styleOf(L.style);
-  ctx.font = fontCSS(L.font, 100, st.weight); setTrack(ctx, trackOf(L) * 100);
-  const w = Math.max(1, ...layerText(L).split('\n').map(s => lineWidth(ctx, s, trackOf(L) * 100)));
+  ctx.font = fontCSS(L.font, 100, layerWeight(L)); setTrack(ctx, trackOf(L) * 100);
+  let lines = layerText(L).split('\n');
+  if (st.mode === 'bilingual') lines = lines.filter(isRTL).concat(lines.length ? [] : ['']);
+  const w = Math.max(1, ...lines.map(s => lineWidth(ctx, s, trackOf(L) * 100)));
   setTrack(ctx, 0);
   return clamp((L.fit * 100) / w, 0.01, 1.2);
 }
@@ -1871,7 +1912,7 @@ function layerSize(L) {
 /* Lays a layer out at frame width W: lines, widths, metrics in px. */
 function layoutLayer(ctx, L, W) {
   const st = styleOf(L.style), px = layerSize(L) * W, tp = trackOf(L) * px;
-  ctx.font = fontCSS(L.font, px, st.weight); setTrack(ctx, tp);
+  ctx.font = fontCSS(L.font, px, layerWeight(L)); setTrack(ctx, tp);
   ctx.direction = rtlFont(L) ? 'rtl' : 'ltr';
   let lines = layerText(L).split('\n');
   if (st.wrap) lines = wrapLines(ctx, lines, st.wrap * W, tp);
@@ -1990,6 +2031,54 @@ function drawLayer(ctx, L, env) {
     });
     ctx.beginPath(); ctx.arc(0, 0, px * 0.34, 0, Math.PI * 2); ctx.fill();
     box = { w: r * 2 + px * 1.6, h: r * 2 + px * 1.6 };
+  } else if (mode === 'truck' || mode === 'poster') {
+    local(ctx); ctx.globalAlpha = L.opacity; ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    const grad = ctx.createLinearGradient(0, -m.bh / 2, 0, m.bh / 2);
+    if (mode === 'truck') {
+      // painted truck lettering: navy keyline, red inline, sunny fill, hard drop shadow
+      grad.addColorStop(0, mixHex(L.color, '#ffffff', 0.35)); grad.addColorStop(0.55, L.color); grad.addColorStop(1, mixHex(L.color, '#ff6a00', 0.55));
+      ctx.save(); ctx.translate(px * 0.05, px * 0.07); ctx.strokeStyle = 'rgba(0,0,0,0.55)'; ctx.lineWidth = px * 0.26; block(ctx, true); ctx.restore();
+      ctx.strokeStyle = '#13245e'; ctx.lineWidth = px * 0.24; block(ctx, true);
+      ctx.strokeStyle = '#e0262f'; ctx.lineWidth = px * 0.12; block(ctx, true);
+      ctx.fillStyle = grad; block(ctx);
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(1, px * 0.018); block(ctx, true);
+    } else {
+      // Lollywood poster: deep extrusion, black keyline, yellow-to-red title
+      grad.addColorStop(0, L.color); grad.addColorStop(1, '#e3262f');
+      const steps = 10, d = px * 0.011;
+      ctx.fillStyle = '#3a0805'; ctx.strokeStyle = '#3a0805'; ctx.lineWidth = px * 0.07;
+      for (let k = steps; k >= 1; k--) { ctx.save(); ctx.translate(k * d, k * d); block(ctx, true); block(ctx); ctx.restore(); }
+      ctx.strokeStyle = '#120202'; ctx.lineWidth = px * 0.07; block(ctx, true);
+      ctx.fillStyle = grad; block(ctx);
+    }
+    box = { w: m.bw + px * 0.5, h: m.bh + px * 0.3 };
+  } else if (mode === 'neon') {
+    local(ctx); ctx.globalAlpha = L.opacity; ctx.globalCompositeOperation = 'screen';
+    ctx.fillStyle = L.color; ctx.shadowColor = L.color;
+    ctx.shadowBlur = px * 1.1; block(ctx); block(ctx);
+    ctx.shadowBlur = px * 0.45; block(ctx);
+    ctx.shadowBlur = px * 0.15; block(ctx);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.shadowBlur = px * 0.08; ctx.fillStyle = mixHex(L.color, '#ffffff', 0.6); block(ctx);
+    box = { w: m.bw + px * 0.6, h: m.bh + px * 0.4 };
+  } else if (mode === 'bilingual') {
+    // RTL lines in the layer font, Latin lines as small wide-spaced caps under them
+    local(ctx); ctx.globalAlpha = L.opacity; ctx.fillStyle = L.color;
+    if (st.shadow) { const [c, b, oy] = SHADOWS[st.shadow](px); ctx.shadowColor = c; ctx.shadowBlur = b; ctx.shadowOffsetY = oy; }
+    const raw = layerText(L).split('\n'), lpx = px * 0.2, ltp = lpx * 0.5;
+    const rows = raw.map(s => isRTL(s) ? { s, rtl: true, h: lh } : { s: s.toLocaleUpperCase(), rtl: false, h: lpx * 2.1 });
+    const latinFont = fontCSS('inter', lpx, 600);
+    rows.forEach(r => { if (r.rtl) { ctx.font = fontCSS(L.font, px, layerWeight(L)); setTrack(ctx, 0); ctx.direction = 'rtl'; } else { ctx.font = latinFont; setTrack(ctx, ltp); ctx.direction = 'ltr'; } r.w = lineWidth(ctx, r.s, r.rtl ? 0 : ltp); });
+    const total = rows.reduce((a, r) => a + r.h, 0), bw = Math.max(1, ...rows.map(r => r.w));
+    let y = -total / 2;
+    rows.forEach(r => {
+      if (r.rtl) { ctx.font = fontCSS(L.font, px, layerWeight(L)); setTrack(ctx, 0); ctx.direction = 'rtl'; } else { ctx.font = latinFont; setTrack(ctx, ltp); ctx.direction = 'ltr'; }
+      const x = L.align === 'left' ? -bw / 2 : L.align === 'right' ? bw / 2 - r.w : -r.w / 2;
+      drawLine(ctx, r.s, x, y + r.h / 2, r.rtl ? 0 : ltp);
+      y += r.h;
+    });
+    loadFont('inter');
+    box = { w: bw + px * 0.3, h: total };
   } else {
     local(ctx);
     ctx.globalAlpha = L.opacity;
@@ -2012,6 +2101,14 @@ function drawLayer(ctx, L, env) {
         ctx.shadowColor = c; ctx.shadowBlur = b; ctx.shadowOffsetY = oy;
       }
       block(ctx);
+      if (mode === 'couplet') {
+        // ornament under the couplet: a small diamond between two hairlines
+        ctx.shadowColor = 'transparent'; ctx.globalAlpha = L.opacity * 0.85;
+        const oy = m.bh / 2 + px * 0.35, dw = px * 0.26, len = Math.min(m.bw * 0.2, px * 3.2);
+        ctx.beginPath(); ctx.moveTo(0, oy - dw); ctx.lineTo(dw, oy); ctx.lineTo(0, oy + dw); ctx.lineTo(-dw, oy); ctx.closePath(); ctx.fill();
+        ctx.fillRect(dw * 2, oy - px * 0.025, len, px * 0.05); ctx.fillRect(-dw * 2 - len, oy - px * 0.025, len, px * 0.05);
+        box = { w: m.bw + px * 0.3, h: m.bh + px * 1.2 };
+      }
     }
   }
   ctx.restore();
@@ -2509,7 +2606,7 @@ function setTab(tab) {
   document.body.dataset.tab = tab;
   if (tab === 'crop' || tab === 'text') { A.view = { z: 1, x: 0, y: 0 }; applyViewTransform(); }
   if (tab !== 'text') setPicking(false);
-  if (tab === 'text') Object.keys(FONTS).forEach(loadFont);
+  if (tab === 'text') Object.keys(FONTS).filter(k => !FONTS[k].lazy).forEach(loadFont);
   drawText();
   renderPanel();
   requestAnimationFrame(() => { layoutFrame(...(A.geoCache ? [A.geoCache.w, A.geoCache.h] : [1, 1])); });
@@ -2978,9 +3075,20 @@ function panelText(p) {
 }
 
 // Style gallery: each card previews the style over this photo.
-function styleCards(L) {
+function styleCards(L, forceGroup) {
+  if (forceGroup) A.textGroup = forceGroup;
+  const Lsel = L || selLayer(); L = Lsel;
+  if (L) A.textGroup = groupOf(styleOf(L.style));
+  const group = A.textGroup || 'latin';
+  const wrap = el(`<div class="tstyle-wrap"></div>`);
+  const gchips = el(`<div class="chips scroller"></div>`);
+  TEXT_GROUPS.forEach(gr => {
+    const b = el(`<button class="chip ${gr.id === group ? 'on' : ''}">${esc(gr.name)}</button>`);
+    b.onclick = () => { A.textGroup = gr.id; haptic(); const n = styleCards(null, gr.id); wrap.replaceWith(n); };
+    gchips.append(b);
+  });
   const row = el(`<div class="looks-row scroller tstyles"></div>`);
-  TEXT_STYLES.forEach(st => {
+  TEXT_STYLES.filter(st => groupOf(st) === group).forEach(st => {
     const b = el(`<button class="look tstyle ${L && L.style === st.id ? 'on' : ''}" data-id="${st.id}" title="${esc(st.tip)}"><div class="thumb"><canvas width="132" height="132"></canvas></div><span>${esc(st.name)}</span></button>`);
     row.append(b);
   });
@@ -3005,7 +3113,8 @@ function styleCards(L) {
       ctx.fillStyle = '#222'; ctx.fillRect(0, 0, c.width, c.height);
       if (A.thumbSrc) { drawCover(c, A.thumbSrc); ctx.fillStyle = 'rgba(0,0,0,0.22)'; ctx.fillRect(0, 0, c.width, c.height); }
       const sample = { cover: 'CITY', editorial: 'Vogue', title: 'A FILM', subtitle: 'Hello.', stamp: "'26 12", signature: 'Karachi', nastaliq: 'اردو',
-        knockout: 'WILD', echo: 'ECHO', imprint: 'DUST', gothic: 'Gothic', tag: 'Lahore', orbit: 'CHROMA • CHROMA • ' }[st.id] || st.name;
+        knockout: 'WILD', echo: 'ECHO', imprint: 'DUST', gothic: 'Gothic', tag: 'Lahore', orbit: 'CHROMA • CHROMA • ',
+        shayari: 'شاعری', bilingual: 'کراچی\nKarachi', urduSub: 'سب ٹائٹل', ruqaa: 'سفر' }[st.id] || (st.g === 'urdu' ? st.text.split('\n')[0].split(' ')[0] : st.name);
       const over = { text: sample, x: 0.5, y: 0.5, rot: st.id === 'signature' ? -8 : 0, behind: false };
       if (st.mode === 'orbit') Object.assign(over, { size: 0.085, track: 0.16 });
       else if (st.mode === 'glass') Object.assign(over, { size: 0.085, track: 0.08 });
@@ -3015,9 +3124,10 @@ function styleCards(L) {
     });
   };
   paint();
-  Promise.all(Object.keys(FONTS).map(loadFont)).then(() => { if (row.isConnected) paint(); });
+  Promise.all(TEXT_STYLES.filter(st => groupOf(st) === group).map(st => loadFont(st.font)).concat(loadFont('inter'))).then(() => { if (row.isConnected) paint(); });
   requestAnimationFrame(() => centerIn(row.querySelector('.tstyle.on')));
-  return row;
+  wrap.append(gchips, row);
+  return wrap;
 }
 
 function openTextEditor(L) {
