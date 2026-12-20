@@ -420,6 +420,9 @@ img, canvas { -webkit-user-drag: none; user-select: none; }
 body.android .glass { -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
 body.android #ambient { filter: blur(44px) saturate(1.4); }
 body.android #textEdit { -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+
+.words-box { padding: 4px 0 2px; }
+.words-box p { margin: 0 16px 8px; font-size: 13.5px; line-height: 1.4; color: var(--text2); max-height: 40px; overflow: hidden; }
 </style>
 </head>
 <body data-view="home">
@@ -2014,6 +2017,7 @@ const FONTS = {
   inter:  { family: 'Inter', file: 'inter', weight: '100 900', label: 'Inter' },
   mono:   { family: 'Space Mono', file: 'space-mono-bold', weight: '700', label: 'Mono' },
   script: { family: 'Mrs Saint Delafield', file: 'mrs-saint-delafield', label: 'Script' },
+  letter: { family: 'Cedarville Cursive', file: 'cedarville-cursive', label: 'Letter' },
   gothic: { family: 'Pirata One', file: 'pirata-one', label: 'Gothic' },
   urdu:   { family: 'Noto Nastaliq Urdu', file: 'noto-nastaliq-urdu', label: 'نستعلیق', rtl: true, lazy: true },
   urduBold: { family: 'Noto Nastaliq Urdu', file: 'noto-nastaliq-urdu-bold', weight: '700', label: 'نستعلیق بولڈ', rtl: true, lazy: true },
@@ -2198,7 +2202,7 @@ function composeText(ctx, W, H, o) {
   const env = { W, H, boxes: o.boxes, blurCache: null };
   // the subject is lifted from the graded photo before any backdrop changes the canvas
   let S = null;
-  const cached = paper && o.cacheKey && cutCache.frKey === `${o.cacheKey}|${W}x${H}|${o.field.id}|${JSON.stringify(o.cut)}`;
+  const cached = paper && o.cacheKey && cutCache.frKey === `${o.cacheKey}|${W}x${H}|${o.field.id}|${JSON.stringify(o.cut)}|${fontReady('letter')}${fontReady('ruqaa')}`;
   if ((behind.length || paper) && !cached) S = o.cutout || makeCutout(o.base || ctx.canvas, o.mask, W, H);
   if (paper) drawCut(ctx, W, H, o, S, 'bg');
   behind.forEach(L => drawLayer(ctx, L, env));
@@ -2471,6 +2475,10 @@ const Subject = {
 const CUT_STYLES = [
   { id: 'sticker', name: 'Sticker', tip: 'Thick white die-cut border and a soft shadow, the peel-off sticker look', border: 0.024, bg: 'photo', color: '#ffffff' },
   { id: 'torn', name: 'Torn Paper', tip: 'Ripped out of paper with a fibrous edge, colour subject over black and white', border: 0.026, bg: 'mono', color: '#fbf8f1' },
+  { id: 'letter', name: 'Love Letter', tip: 'Your subject becomes a cut-out of an old handwritten letter. Write your own words, Urdu too', border: 0.004, bg: 'photo', color: '#2a2420', letter: true, replace: true },
+  { id: 'letterbg', name: 'Letter Page', tip: 'Your subject stands on a page of an old handwritten letter', border: 0, bg: 'letter', color: '#2a2420', letter: true },
+  { id: 'ghost', name: 'Paper Ghost', tip: 'Your subject becomes blank aged paper. Add words on it from the Text tab', border: 0.004, bg: 'photo', color: '#e6dbc3', replace: true },
+  { id: 'tornghost', name: 'Torn Ghost', tip: 'Your subject torn out of aged paper. Tap each person to add them all', border: 0.008, bg: 'photo', color: '#d8ccb1', replace: true },
   { id: 'stack', name: 'Paper Stack', tip: 'Three layers of cut paper around the subject, like paper-craft art', border: 0.016, bg: 'dim', color: '#e8533f' },
   { id: 'newsprint', name: 'Newsprint', tip: 'Colour cutout taped over a halftone newspaper print', border: 0.014, bg: 'halftone', color: '#ffffff' },
   { id: 'scrapbook', name: 'Scrapbook', tip: 'Hand-cut edge, taped onto cream paper', border: 0.017, bg: 'paper', color: '#ffffff' },
@@ -2480,14 +2488,20 @@ const CUT_STYLES = [
 ];
 const CUT_BGS = [
   { id: 'photo', name: 'Photo' }, { id: 'dim', name: 'Dim' }, { id: 'mono', name: 'B&W' }, { id: 'blur', name: 'Blur' },
-  { id: 'paper', name: 'Paper' }, { id: 'halftone', name: 'Halftone' }, { id: 'duotone', name: 'Duotone' },
+  { id: 'paper', name: 'Paper' }, { id: 'letter', name: 'Letter' }, { id: 'halftone', name: 'Halftone' }, { id: 'duotone', name: 'Duotone' },
 ];
 const CUT_COLORS = ['#ffffff', '#fbf3e4', '#ffc94d', '#e8533f', '#ff48b0', '#3d7bf0', '#2bb673', '#16161a'];
 const cutStyle = id => CUT_STYLES.find(s => s.id === id) || CUT_STYLES[0];
+const LETTER_WORDS = 'My dear, the city was loud again today, but the tea at the corner stall tasted like home. I walked past the old market and thought of you, of long afternoons and trains that never came on time. Write to me soon and tell me everything, the small things most of all. Keep the light on for me.';
 function cutSpec(c) {
   const st = cutStyle(c.style);
-  return { st, id: st.id, border: st.border * ((c.size ?? 100) / 100), bg: c.bg || st.bg, color: c.color || st.color };
+  const sp = { st, id: st.id, border: st.border * ((c.size ?? 100) / 100), bg: c.bg || st.bg, color: c.color || st.color, words: c.words || LETTER_WORDS };
+  sp.ink = st.letter ? sp.color : '#2a2420';
+  sp.usesLetter = !!st.letter || sp.bg === 'letter';
+  return sp;
 }
+// Fonts a cutout needs before it can be drawn
+function cutFonts(c) { const sp = cutSpec(c); return sp.usesLetter ? [isRTL(sp.words) ? 'ruqaa' : 'letter'] : []; }
 
 /* ---------- distance field ---------- */
 function edt1d(f, n, d, v, z) {
@@ -2679,6 +2693,83 @@ function tapes(ctx, F, W, H, u, t) {
   });
 }
 
+/* ---------- aged paper and handwriting ---------- */
+const paperCache = new Map();
+// Old paper: tint, soft mottling, foxing stains and fibres. Made small and scaled up; grain is added at full size.
+function agedPaper(W, H, tint, seed, edges) {
+  const k = Math.min(1, 560 / Math.max(W, H)), w = Math.max(8, Math.round(W * k)), h = Math.max(8, Math.round(H * k));
+  const key = `${w}x${h}|${tint}|${seed}|${edges ? 1 : 0}`;
+  if (paperCache.has(key)) return paperCache.get(key);
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), img = x.createImageData(w, h), px = img.data, L = Math.max(w, h);
+  const [r, g, b] = cutRGB(tint), s1 = 2.6 / L, s2 = 11 / L, s3 = 48 / L, s4 = 180 / L;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const n1 = fbm(i * s1, j * s1, seed), n2 = vnoise(i * s2, j * s2, seed + 2), n3 = vnoise(i * s3, j * s3, seed + 4), n4 = vnoise(i * s4, j * s4, seed + 6);
+    let sh = 1 - 0.06 * Math.max(0, n1) - 0.03 * n2 - 0.018 * n3 - 0.012 * n4;
+    const blot = Math.max(0, fbm(i * s2 * 0.7, j * s2 * 0.7, seed + 11) - 0.32) * 1.6;
+    if (edges) { const e = Math.min(i / w, (w - 1 - i) / w, j / h, (h - 1 - j) / h); sh *= 1 - 0.16 * Math.max(0, 1 - e / 0.12) ** 2; }
+    const q = (j * w + i) * 4;
+    px[q] = r * sh * (1 - 0.1 * blot); px[q + 1] = g * sh * (1 - 0.16 * blot); px[q + 2] = b * sh * (1 - 0.3 * blot); px[q + 3] = 255;
+  }
+  x.putImageData(img, 0, 0);
+  if (paperCache.size > 6) paperCache.delete(paperCache.keys().next().value);
+  paperCache.set(key, c);
+  return c;
+}
+function paintPaper(ctx, W, H, tint, seed, edges) {
+  ctx.save();
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(agedPaper(W, H, tint, seed, edges), 0, 0, W, H);
+  ctx.globalCompositeOperation = 'multiply'; ctx.globalAlpha = 0.55; ctx.fillStyle = grainPattern(ctx); ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+}
+// Lines of handwriting across the whole page, running off the edges like a cropped letter.
+function writeLetter(ctx, W, H, words, ink) {
+  const rtl = isRTL(words), key = rtl ? 'ruqaa' : 'letter';
+  const toks = words.split(/\s+/).filter(Boolean); if (!toks.length) return;
+  const fs = Math.max(6, W * (rtl ? 0.068 : 0.088)), lh = fs * (rtl ? 1.7 : 1.13);
+  ctx.save();
+  ctx.font = fontCSS(key, fs); ctx.fillStyle = ink; ctx.textBaseline = 'alphabetic';
+  ctx.direction = rtl ? 'rtl' : 'ltr'; ctx.textAlign = rtl ? 'right' : 'left';
+  const maxW = W * 1.06;
+  let i = 0, y = lh * 0.62, line = 0;
+  while (y < H + lh * 0.5 && line < 400) {
+    let s = '', n = 0;
+    while (n++ < 60) { const t = toks[i % toks.length], nx = s ? s + ' ' + t : t; if (s && ctx.measureText(nx).width > maxW) break; s = nx; i++; }
+    const jx = hash2(line, 3, 7) * fs * 0.7;
+    ctx.save();
+    ctx.translate(rtl ? W * 0.99 - jx : W * 0.01 + jx, y + (hash2(line, 8, 2) - 0.5) * fs * 0.12);
+    ctx.rotate((hash2(line, 5, 9) - 0.5) * 0.014);
+    ctx.globalAlpha = 0.8 + hash2(line, 1, 2) * 0.16;
+    ctx.fillText(s, 0, 0);
+    ctx.restore();
+    y += lh; line++;
+  }
+  ctx.restore();
+}
+const pageCache = { key: '', c: null };
+function letterPage(W, H, sp) {
+  const key = `${W}x${H}|${sp.words}|${sp.ink}|${fontReady('letter')}|${fontReady('ruqaa')}`;
+  if (pageCache.key === key) return pageCache.c;
+  const c = pageCache.c && pageCache.c.width === W && pageCache.c.height === H ? pageCache.c : document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  paintPaper(x, W, H, '#ede3cc', 21, true);
+  writeLetter(x, W, H, sp.words, sp.ink);
+  x.globalCompositeOperation = 'multiply'; x.globalAlpha = 0.35; x.fillStyle = grainPattern(x); x.fillRect(0, 0, W, H);
+  pageCache.key = key; pageCache.c = c;
+  return c;
+}
+// Fill a paper look into the subject's shape.
+function masked(fill, shapeCanvas, W, H) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.drawImage(fill, 0, 0, W, H);
+  x.globalCompositeOperation = 'destination-in'; x.imageSmoothingQuality = 'high';
+  x.drawImage(shapeCanvas, 0, 0, W, H);
+  return c;
+}
+
 /* ---------- backdrops (applied in place: the canvas already holds the photo) ---------- */
 let grainTile = null;
 function grainPattern(ctx) {
@@ -2714,6 +2805,7 @@ function cutBackdrop(ctx, W, H, spec) {
     v.addColorStop(0, 'rgba(255,255,255,0)'); v.addColorStop(1, 'rgba(120,90,50,0.35)');
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   } else if (bg === 'halftone') halftone(ctx, W, H);
+  else if (bg === 'letter') ctx.drawImage(letterPage(W, H, spec), 0, 0, W, H);
   ctx.restore();
 }
 function halftone(ctx, W, H) {
@@ -2777,8 +2869,28 @@ function cutFront(ctx, W, H, spec, F, S) {
       shadow(shape(F, t, col, { grain: 4 }), 20, 7, 0.38);
       break;
     }
+    case 'letter': {
+      const pg = document.createElement('canvas'); pg.width = W; pg.height = H;
+      pg.getContext('2d').drawImage(letterPage(W, H, spec), 0, 0);
+      shadow(masked(pg, shape(F, t, '#ffffff', { wob: 0.6, seed: 12 }), W, H), 14, 5, 0.38);
+      break;
+    }
+    case 'letterbg': if (S) shadow(S, 22, 8, 0.45); break;
+    case 'ghost': {
+      const pg = document.createElement('canvas'); pg.width = W; pg.height = H;
+      paintPaper(pg.getContext('2d'), W, H, col, 31, false);
+      shadow(masked(pg, shape(F, t, '#ffffff', { wob: 0.5, seed: 14 }), W, H), 16, 6, 0.4);
+      break;
+    }
+    case 'tornghost': {
+      shadow(shape(F, t * 1.35, '#f4efe4', { tear: 0.7, seed: 16, alpha: 0.85, grain: 8 }), 12, 4, 0.32);
+      const pg = document.createElement('canvas'); pg.width = W; pg.height = H;
+      paintPaper(pg.getContext('2d'), W, H, col, 41, false);
+      ctx.drawImage(masked(pg, shape(F, t, '#ffffff', { tear: 0.55, seed: 16 }), W, H), 0, 0);
+      break;
+    }
   }
-  if (S) ctx.drawImage(S, 0, 0, W, H);
+  if (S && !spec.st.replace && spec.id !== 'letterbg') ctx.drawImage(S, 0, 0, W, H);
   if (spec.id === 'newsprint' || spec.id === 'scrapbook') tapes(ctx, F, W, H, u, t);
   if (spec.id === 'cutline') {
     const k = W / F.w, lines = contours(F, t * 1.85);
@@ -2799,10 +2911,10 @@ function cutFront(ctx, W, H, spec, F, S) {
 const cutCache = { bg: null, bgKey: '', fr: null, frKey: '' };
 function drawCut(ctx, W, H, o, S, stage) {
   const spec = cutSpec(o.cut);
-  const key = o.cacheKey ? `${o.cacheKey}|${W}x${H}|${o.field.id}|${JSON.stringify(o.cut)}` : '';
+  const key = o.cacheKey ? `${o.cacheKey}|${W}x${H}|${o.field.id}|${JSON.stringify(o.cut)}|${fontReady('letter')}${fontReady('ruqaa')}` : '';
   if (stage === 'bg') {
     if (spec.bg === 'photo') return;
-    const bk = key && `${o.cacheKey}|${W}x${H}|${spec.bg}|${spec.id === 'riso' ? spec.color : ''}`;
+    const bk = key && `${o.cacheKey}|${W}x${H}|${spec.bg}|${spec.id === 'riso' ? spec.color : ''}|${spec.bg === 'letter' ? spec.words + spec.ink + fontReady('letter') + fontReady('ruqaa') : ''}`;
     if (bk && cutCache.bgKey === bk) { ctx.drawImage(cutCache.bg, 0, 0); return; }
     cutBackdrop(ctx, W, H, spec);
     if (bk) {
@@ -3580,16 +3692,19 @@ function drawText() {
 const subjectKey = () => JSON.stringify([A.doc.geo, A.doc.subject && A.doc.subject.pts]);
 const wantsSubject = () => ((hasText() && A.doc.text.some(l => l.behind)) || hasCut()) && A.doc.subject && A.doc.subject.pts.length;
 // distance field of the subject for the paper cutout styles, rebuilt only when the mask changes
-function subjectField() {
+// (half resolution on screen so sliders stay smooth; full resolution for export)
+function subjectField(full) {
   const m = A.subject.canvas;
   if (!m || !hasCut()) return null;
-  if (A.subject.fieldOf !== m) { A.subject.field = buildField(m, 2048); A.subject.fieldOf = m; }
-  return A.subject.field;
+  const k = full ? 'fieldFull' : 'field';
+  if (A.subject[k + 'Of'] !== m) { A.subject[k] = buildField(m, full ? 2048 : 1024); A.subject[k + 'Of'] = m; }
+  return A.subject[k];
 }
 function cutOpts(cacheKey) {
   if (!hasCut()) return {};
-  const field = subjectMask() && subjectField();
-  return field ? { cut: A.doc.cut, field, cacheKey } : {};
+  cutFonts(A.doc.cut).forEach(k => { if (!fontReady(k)) loadFont(k); });
+  const field = subjectMask() && subjectField(cacheKey === 'export');
+  return field ? { cut: A.doc.cut, field, cacheKey: cacheKey === 'export' ? '' : cacheKey } : {};
 }
 function subjectMask() {
   if (!wantsSubject()) return null;
@@ -3758,14 +3873,30 @@ function panelCut(p) {
     return;
   }
   const spec = cutSpec(C), st = spec.st;
-  const colLabel = { pop: 'Shadow', stack: 'Paper', riso: 'Ink', torn: 'Paper' }[st.id] || 'Edge';
+  const colLabel = st.letter ? 'Ink' : ({ pop: 'Shadow', stack: 'Paper', riso: 'Ink', torn: 'Paper', ghost: 'Paper', tornghost: 'Paper' }[st.id] || 'Edge');
   const holder = el(`<div class="tool-top text-top"></div>`);
-  const tools = [['style', 'Style'], ['border', 'Border'], ['bg', 'Backdrop'], ['color', colLabel]];
+  const tools = [['style', 'Style']].concat(spec.usesLetter ? [['words', 'Words']] : [], st.border ? [['border', 'Border']] : [], [['bg', 'Backdrop'], ['color', colLabel]]);
+  cutFonts(C).forEach(k => loadFont(k).then(requestText));
   if (!tools.some(t => t[0] === A.cutTool)) A.cutTool = 'style';
   const build = () => {
     holder.innerHTML = '';
     const t = A.cutTool;
     if (t === 'style') holder.append(cutCards(C));
+    else if (t === 'words') {
+      const w = cutSpec(C).words;
+      const box = el(`<div class="words-box"><p dir="auto">${esc(w.length > 90 ? w.slice(0, 90) + '…' : w)}</p>
+        <div class="text-actions"><button class="gbtn on" data-a="write">${icon('edit', 18)}<span>Write your words</span></button>${C.words ? `<button class="gbtn" data-a="reset">${icon('reset', 18)}<span>Default</span></button>` : ''}</div></div>`);
+      box.addEventListener('click', e => {
+        const a = e.target.closest('[data-a]'); if (!a) return; haptic();
+        if (a.dataset.a === 'reset') { begin(); C.words = null; commit(); build(); requestText(); return; }
+        openPlainEditor(cutSpec(C).words, v => {
+          begin(); C.words = v && v !== LETTER_WORDS ? v : null; commit();
+          cutFonts(C).forEach(k => loadFont(k).then(requestText));
+          build(); requestText();
+        });
+      });
+      holder.append(box);
+    }
     else if (t === 'border') holder.append(ruler({
       label: 'Border', min: 0, max: 250, value: C.size ?? 100, zero: 100, step: 1, format: v => Math.round(v) + '%',
       onStart: begin, onInput: v => { C.size = Math.round(v); requestText(); }, onEnd: commit,
@@ -3846,11 +3977,12 @@ function cutCards(C) {
     const sx = small.getContext('2d');
     row.querySelectorAll('.tstyle').forEach(b => {
       sx.clearRect(0, 0, w, h);
-      composeText(sx, w, h, { base: A.base, mask: T.mask, layers: [], cut: { style: b.dataset.id, size: 100 }, field: T.field });
+      composeText(sx, w, h, { base: A.base, mask: T.mask, layers: [], cut: { style: b.dataset.id, size: 100, words: C && C.words }, field: T.field });
       drawCover(b.querySelector('canvas'), small);
     });
   };
   requestAnimationFrame(paint);
+  Promise.all([loadFont('letter')].concat(C ? cutFonts(C).map(loadFont) : [])).then(() => { if (row.isConnected) { tries = 1; paint(); } });
   requestAnimationFrame(() => centerIn(row.querySelector('.tstyle.on')));
   return row;
 }
@@ -3930,6 +4062,24 @@ function openTextEditor(L) {
       commit(); renderPanel(); requestText();
     }
     ed.classList.remove('on'); ta.blur(); setTimeout(() => { ed.hidden = true; }, 220);
+    ed.onclick = null;
+  };
+  ed.onclick = e => { const a = e.target.closest('[data-a]'); if (a) { haptic(); close(a.dataset.a === 'done'); } };
+}
+
+// Free text for the letter cutouts, in the same full-screen editor.
+function openPlainEditor(value, onSave) {
+  const ed = $('#textEdit'), ta = ed.querySelector('textarea');
+  ta.value = value;
+  Object.assign(ta.style, { fontFamily: isRTL(value) ? '"Aref Ruqaa", serif' : '"Cedarville Cursive", cursive', fontStyle: 'normal', fontWeight: 400,
+    textTransform: 'none', color: '#fff', letterSpacing: '0', direction: '', lineHeight: 1.5, fontSize: '22px', textAlign: 'start' });
+  ta.oninput = () => { ta.style.fontFamily = isRTL(ta.value) ? '"Aref Ruqaa", serif' : '"Cedarville Cursive", cursive'; };
+  Nav.arm();
+  ed.hidden = false; requestAnimationFrame(() => { ed.classList.add('on'); ta.focus(); });
+  const close = save => {
+    if (save) onSave(ta.value.replace(/\s+$/g, '').trim());
+    ed.classList.remove('on'); ta.blur(); ta.oninput = null;
+    setTimeout(() => { ed.hidden = true; ta.style.fontSize = ''; ta.style.textAlign = ''; }, 220);
     ed.onclick = null;
   };
   ed.onclick = e => { const a = e.target.closest('[data-a]'); if (a) { haptic(); close(a.dataset.a === 'done'); } };
@@ -4179,13 +4329,13 @@ async function renderExport(opt) {
     if (hasScene()) {
       // text and cutouts go on in 2D at full size; free the GPU canvas first to keep memory low on phones
       const mask = await subjectMaskReady();
-      await Promise.all(A.doc.text.map(l => loadFont(l.font)));
+      await Promise.all(A.doc.text.map(l => loadFont(l.font)).concat(hasCut() ? cutFonts(A.doc.cut).map(loadFont) : []));
       const W = canvas.width, H = canvas.height;
       const S = mask ? makeCutout(canvas, mask, W, H) : null;
       out = document.createElement('canvas'); out.width = W; out.height = H;
       const cx = out.getContext('2d'); cx.drawImage(canvas, 0, 0);
       R.dispose(); disposed = true; canvas.width = 1;
-      composeText(cx, W, H, { cutout: S, layers: A.doc.text, ...(S ? cutOpts('') : {}) });
+      composeText(cx, W, H, { cutout: S, layers: A.doc.text, ...(S ? cutOpts('export') : {}) });
       if (S) S.width = 0;
     }
     const type = opt.fmt === 'png' ? 'image/png' : 'image/jpeg';

@@ -13,6 +13,7 @@ Fonts bundled with Chroma (src/fonts). All are licensed under the SIL Open Font 
 - Copyright 2017 The Rakkas Project Authors (https://github.com/zeynepakay/Rakkas)
 - Copyright 2015-2021 The Aref Ruqaa Project Authors (https://github.com/alif-type/aref-ruqaa), with Reserved Font Name EURM10
 - Copyright 2019 The Blaka Project Authors (https://github.com/Gue3bara/Blaka)
+- Copyright (c) 2010, Kimberly Geswein (kimberlygeswein.com) (Cedarville Cursive)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
