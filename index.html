@@ -431,7 +431,7 @@ body[data-tab="text"] #stage { cursor: default; }
   <h3 class="sec">The Looks</h3>
   <div id="shelf"></div>
 
-  <p class="foot">45 looks, built from film stocks, cinema grading and heritage architecture.<br>Your photos are processed on this device and never uploaded.</p>
+  <p class="foot">51 looks, built from film stocks, cinema grading and heritage architecture.<br>Your photos are processed on this device and never uploaded.</p>
 </main>
 
 <!-- EDITOR -->
@@ -749,7 +749,7 @@ if (typeof module !== 'undefined') module.exports = { DEFAULTS, RANGE, BANDS, FX
 ;
 // ── presets.js
 /* Chroma — the look library.
- * 45 looks in 8 collections. Each one is meant to move a photo somewhere distinctly different.
+ * 51 looks in 8 collections. Each one is meant to move a photo somewhere distinctly different.
  * hsl: { band: [hue° shift, saturation %, luminance] } · wheels: { sh|mid|hi|global: { h: hue°, s: 0–100 } }
  * curves: { m|r|g|b: [[x,y],…] } in 0–1
  */
@@ -760,7 +760,7 @@ const COLLECTIONS = [
   { id: 'creator', name: 'Creator', blurb: 'Signature creator styles' },
   { id: 'postcards', name: 'Postcards', blurb: 'Earthy street documentary · after Irfan Junejo' },
   { id: 'galli', name: 'Galli', blurb: 'Moody alleys, bold portraits · after Meeran Ali Khan' },
-  { id: 'heritage', name: 'Heritage', blurb: 'Mughal, Persian & colonial architecture' },
+  { id: 'heritage', name: 'Heritage', blurb: 'Mughal, Persian & colonial architecture, by day, night and rain' },
   { id: 'mood', name: 'Mood', blurb: 'Light, season and feeling' },
   { id: 'mono', name: 'Mono', blurb: 'Black & white, toned' },
 ];
@@ -1134,6 +1134,71 @@ const LOOKS = [
     hsl: { orange: [-4, 18, 2], yellow: [-16, 10, 0], red: [10, 0, -4], green: [40, -50, -10], aqua: [20, -10, -10], blue: [-4, 20, -16], purple: [-25, -30, -8], magenta: [-40, -40, 0] },
     curves: { m: [[0, 0], [0.2, 0.16], [0.5, 0.5], [0.8, 0.82], [1, 0.97]] },
     bloom: 20, halation: 8, vignette: -24, grain: 10,
+  },
+
+  /* Night & rain. Measured: floodlit Badshahi frames are near-black (median L ≈ 0.12–0.2, p1 = 0) with intensely
+   * saturated amber light (hue ≈ 65–72°, C ≈ 0.11–0.14) and almost no blue. Old-city night streets keep warm red
+   * shadows and yellow highlights; rainy London nights carry violet shadows (≈ 277°). Monsoon days lift blacks to
+   * ≈ 0.25 with a low-chroma olive cast (≈ 84°); storm dusk is low-key, smooth, blue shadows under warm light. */
+  {
+    id: 'shab-e-noor', name: 'Shab-e-Noor', c: 'heritage',
+    ref: 'Floodlit monument against a black night',
+    note: 'The way the best night frames of Badshahi look. The lit monument glows rich amber while everything around it falls to clean black: stray blue and green light from phones and street lamps is removed, highlights roll off softly, and a deep vignette and gentle bloom make the building float in the dark.',
+    contrast: 26, highlights: -30, shadows: -10, blacks: -22, rolloff: 55, temp: 10, vibrance: 14, saturation: -10, density: 30, skin: 50, clarity: 10,
+    wheels: { sh: { h: 30, s: 8 }, mid: { h: 36, s: 12 }, hi: { h: 42, s: 24 } },
+    hsl: { orange: [-2, 16, 4], yellow: [-14, 0, 2], red: [8, -10, -6], green: [-30, -70, -20], aqua: [-20, -70, -20], blue: [0, -55, -25], purple: [0, -60, -10], magenta: [-30, -50, 0] },
+    curves: { m: [[0, 0], [0.18, 0.12], [0.5, 0.5], [0.85, 0.88], [1, 0.97]] },
+    bloom: 22, halation: 10, vignette: -45, grain: 10,
+  },
+  {
+    id: 'gawalmandi', name: 'Gawalmandi', c: 'heritage',
+    ref: 'Old-city food streets and bazaars at night',
+    note: 'For havelis, food streets and bazaars after dark. Tungsten bulbs and shop lights glow warm, cool cyan stays in the shadows for depth, and signboards and neon keep their colour. Faces are held on the skin line under mixed light, and lights get a red halation glow.',
+    contrast: 20, highlights: -28, shadows: 6, blacks: -16, rolloff: 45, temp: 6, vibrance: 22, density: 30, skin: 70, clarity: 12,
+    wheels: { sh: { h: 200, s: 14 }, mid: { h: 30, s: 6 }, hi: { h: 38, s: 16 } },
+    hsl: { red: [6, 14, 0], orange: [-4, 18, 2], yellow: [-10, 6, 0], green: [30, -30, -10], aqua: [0, 10, -6], blue: [-6, 10, -10], magenta: [-10, 15, 0] },
+    curves: { m: [[0, 0.01], [0.2, 0.17], [0.5, 0.5], [0.82, 0.84], [1, 0.97]] },
+    texture: 20, bloom: 16, halation: 18, vignette: -28, grain: 14,
+  },
+  {
+    id: 'wet-pavement', name: 'Wet Pavement', c: 'heritage',
+    ref: 'Rainy city nights: London, Lahore, Karachi',
+    note: 'Rain at night. Violet-blue shadows, warm light pooling on wet stone and asphalt, and reflections that pop thanks to strong clarity and texture. Reds such as buses, brake lights and signs stay rich, greens are pulled aside, and every light gets a soft halation fringe.',
+    contrast: 24, highlights: -26, shadows: 4, blacks: -14, temp: -8, tint: 6, vibrance: 20, saturation: -4, density: 26, skin: 55, clarity: 22,
+    wheels: { sh: { h: 255, s: 26 }, mid: { h: 240, s: 6 }, hi: { h: 36, s: 18 } },
+    hsl: { red: [-4, 20, 0], orange: [-6, 14, 4], yellow: [-12, -10, 0], green: [40, -50, -10], aqua: [10, 0, -8], blue: [10, 15, -10], purple: [0, 10, 0] },
+    curves: { m: [[0, 0], [0.2, 0.16], [0.5, 0.5], [0.8, 0.82], [1, 0.97]] },
+    texture: 35, halation: 22, bloom: 12, vignette: -24, grain: 12,
+  },
+  {
+    id: 'barsaat', name: 'Barsaat', c: 'heritage',
+    ref: 'Monsoon day over forts and old cities',
+    note: 'The monsoon light of July in Lahore and Rajasthan. Wet stone darkens and gains depth, greens turn a deep, lush emerald, the sky stays a soft pale grey, and blacks lift into a damp, hazy matte with a faint olive cast. Quiet and humid, not gloomy.',
+    exposure: -0.04, contrast: 4, highlights: -30, shadows: 14, rolloff: 45, fade: 10, temp: -2, tint: -8, vibrance: 8, saturation: -16, density: 32, skin: 55, clarity: 14,
+    wheels: { sh: { h: 160, s: 8 }, mid: { h: 75, s: 8 }, hi: { h: 60, s: 4 } },
+    hsl: { green: [-6, 18, -14], yellow: [10, -10, -8], orange: [0, 4, -6], red: [0, -4, -6], aqua: [-10, -30, 0], blue: [-10, -40, 6] },
+    curves: { m: [[0, 0.06], [0.25, 0.24], [0.5, 0.48], [0.8, 0.78], [1, 0.92]] },
+    texture: 30, dehaze: -8, mist: 10, vignette: -18, grain: 10,
+  },
+  {
+    id: 'kali-ghata', name: 'Kali Ghata', c: 'heritage',
+    ref: 'Storm clouds and dusk before the rain',
+    note: 'Dark monsoon clouds rolling over domes and minarets. The frame goes low-key and steel blue, storm clouds deepen, colour drains to a few warm notes (a lit window, brick, skin) and the stone keeps its weight. Dramatic and still.',
+    exposure: -0.28, contrast: 20, highlights: -55, whites: -12, shadows: -4, rolloff: 60, temp: -14, saturation: -30, density: 26, skin: 55, clarity: 18, shDesat: 10, hlDesat: 15,
+    wheels: { sh: { h: 210, s: 24 }, mid: { h: 205, s: 8 }, hi: { h: 40, s: 14 } },
+    hsl: { orange: [0, 16, 0], red: [6, 4, -6], yellow: [-14, -30, -6], green: [10, -50, -14], aqua: [-6, -20, -8], blue: [-6, -10, -16] },
+    curves: { m: [[0, 0.06], [0.25, 0.2], [0.55, 0.52], [0.85, 0.8], [1, 0.88]] },
+    texture: 20, dehaze: 15, sky: 70, vignette: -38, grain: 12,
+  },
+  {
+    id: 'bheegi-shaam', name: 'Bheegi Shaam', c: 'heritage',
+    ref: 'Rainy evening through glass',
+    note: 'A wet evening seen through a window or a veil of drizzle. Soft and dreamy: lifted blacks, rose-tinted shadows, golden highlights that bloom, low saturation and a strong mist that makes every light glow. Made for raindrop-covered windows and blurry street lights.',
+    exposure: 0.04, contrast: -10, highlights: -30, shadows: 18, fade: 18, rolloff: 55, temp: 6, tint: 6, saturation: -22, density: 14, skin: 60,
+    wheels: { sh: { h: 335, s: 10 }, mid: { h: 20, s: 6 }, hi: { h: 42, s: 16 } },
+    hsl: { orange: [0, 10, 4], red: [-6, 0, 0], green: [-20, -50, 0], aqua: [0, -40, 0], blue: [10, -40, 0] },
+    curves: { m: [[0, 0.08], [0.5, 0.52], [1, 0.94]] },
+    mist: 32, bloom: 20, halation: 8, vignette: -16, grain: 14,
   },
 
   /* ───────────── MOOD ───────────── */
