@@ -151,6 +151,16 @@ button:disabled { opacity: 0.32; cursor: default; }
     linear-gradient(180deg, transparent calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% - 0.5px), rgba(255,255,255,0.45) calc(33.33% + 0.5px), transparent calc(33.33% + 0.5px), transparent calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% - 0.5px), rgba(255,255,255,0.45) calc(66.66% + 0.5px), transparent calc(66.66% + 0.5px));
 }
 body[data-tab="crop"] .cropgrid { opacity: 1; }
+/* Sun Rays: drag the light source and the point the beam falls on */
+#beamUI { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+#beamUI[hidden] { display: none; }
+#beamUI svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#beamUI line { stroke: rgba(255, 244, 214, 0.85); stroke-width: 1.5; stroke-dasharray: 5 5; filter: drop-shadow(0 0 2px rgba(0,0,0,0.6)); }
+.beam-h { position: absolute; width: 44px; height: 44px; margin: -22px 0 0 -22px; pointer-events: auto; touch-action: none; cursor: grab; display: grid; place-items: center; }
+.beam-h::before { content: ''; width: 24px; height: 24px; border-radius: 50%; transition: transform 0.15s; }
+.beam-h.sun::before { background: radial-gradient(circle, #fff7d6 0 35%, #ffc24a 36% 100%); box-shadow: 0 0 0 1.5px #fff, 0 0 18px 4px rgba(255, 200, 90, 0.7); }
+.beam-h.aim::before { background: rgba(255,255,255,0.14); box-shadow: 0 0 0 2px #fff, inset 0 0 0 7px rgba(0,0,0,0.25), 0 2px 10px rgba(0,0,0,0.5); }
+.beam-h.drag::before { transform: scale(1.3); }
 body[data-tab="crop"] #stage { cursor: move; }
 #origBadge {
   position: absolute; top: 10px; left: 50%; transform: translate(-50%, -8px); opacity: 0;
@@ -456,7 +466,7 @@ body.android #textEdit { -webkit-backdrop-filter: blur(12px); backdrop-filter: b
   <h3 class="sec">The Looks</h3>
   <div id="shelf"></div>
 
-  <p class="foot">51 looks, built from film stocks, cinema grading and heritage architecture.<br>Your photos are processed on this device and never uploaded.</p>
+  <p class="foot"><span id="lookCount">56</span> looks, built from film stocks, cinema grading and heritage architecture.<br>Your photos are processed on this device and never uploaded.</p>
 </main>
 
 <!-- EDITOR -->
@@ -474,7 +484,7 @@ body.android #textEdit { -webkit-backdrop-filter: blur(12px); backdrop-filter: b
     </div>
   </div>
   <div id="stage">
-    <div id="frame"><canvas id="view"></canvas><canvas id="textc" hidden></canvas><div class="cropgrid"></div></div>
+    <div id="frame"><canvas id="view"></canvas><canvas id="textc" hidden></canvas><div class="cropgrid"></div><div id="beamUI" hidden><svg><line/></svg><i class="beam-h sun" data-h="src" title="Drag to move the light"></i><i class="beam-h aim" data-h="aim" title="Drag to aim the beam"></i></div></div>
     <div id="origBadge">Original</div>
     <div id="pickBar" class="glass"><span class="pb-spin"></span><span class="pb-text">Tap your subject</span>
       <button data-a="clear">Clear</button><button data-a="done" class="pb-done">Done</button></div>
@@ -505,6 +515,7 @@ body.android #textEdit { -webkit-backdrop-filter: blur(12px); backdrop-filter: b
 
 <script>'use strict';
 const SAMPLE_URL = "sample.jpg";
+const SAMPLES = {"cinema":"samples/cinema.jpg","creator":"samples/creator.jpg","film":"samples/film.jpg","galli":"samples/galli.jpg","heritage":"samples/heritage.jpg","mono":"samples/mono.jpg","postcards":"samples/postcards.jpg","walled":"samples/walled.jpg"};
 const FONT_URLS = {};
 // ── params.js
 /* Chroma — parameter model.
@@ -520,7 +531,7 @@ const DEFAULTS = {
   temp: 0, tint: 0, vibrance: 0, saturation: 0, density: 0, hlDesat: 0, shDesat: 0, skin: 0, mono: 0,
   clarity: 0, sharpen: 0, streakTint: 0,
   // effects
-  texture: 0, dehaze: 0, sky: 0, halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, rays: 0, fringe: 0, letterbox: 0,
+  texture: 0, dehaze: 0, sky: 0, halation: 0, bloom: 0, mist: 0, streak: 0, grain: 0, grainSize: 35, vignette: 0, leak: 0, rays: 0, raysX: 0.66, raysY: -0.12, raysAX: 0.44, raysAY: 0.78, fringe: 0, letterbox: 0,
 };
 
 // Ranges for clamping and for the UI.
@@ -530,10 +541,10 @@ const RANGE = {
   vibrance: [-100, 100], saturation: [-100, 100], density: [0, 100], hlDesat: [0, 100], shDesat: [0, 100],
   skin: [0, 100], mono: [0, 100], clarity: [-100, 100], sharpen: [0, 100], streakTint: [0, 100],
   texture: [-100, 100], dehaze: [-100, 100], sky: [-100, 100], halation: [0, 100], bloom: [0, 100], mist: [0, 100], streak: [0, 100], grain: [0, 100], grainSize: [0, 100],
-  vignette: [-100, 100], leak: [0, 100], rays: [0, 100], fringe: [0, 100], letterbox: [0, 4],
+  vignette: [-100, 100], leak: [0, 100], rays: [0, 100], raysX: [-0.4, 1.4], raysY: [-0.4, 1.4], raysAX: [-0.2, 1.2], raysAY: [-0.2, 1.2], fringe: [0, 100], letterbox: [0, 4],
 };
 
-const FX_KEYS = ['texture', 'dehaze', 'sky', 'halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'rays', 'fringe', 'letterbox'];
+const FX_KEYS = ['texture', 'dehaze', 'sky', 'halation', 'bloom', 'mist', 'streak', 'grain', 'grainSize', 'vignette', 'leak', 'rays', 'raysX', 'raysY', 'raysAX', 'raysAY', 'fringe', 'letterbox'];
 const LETTERBOX = [0, 2.39, 2.0, 1.85, 1.66];
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -1402,7 +1413,7 @@ const EFFECTS = [
   { key: 'grainSize', label: 'Grain Size', icon: 'grainSize', tip: 'Fine 35mm to chunky 16mm' },
   { key: 'vignette', label: 'Vignette', icon: 'vignette', tip: 'Darken or lighten the edges' },
   { key: 'leak', label: 'Light Leak', icon: 'leak', tip: 'Warm light bleeding in' },
-  { key: 'rays', label: 'Sun Rays', icon: 'rays', tip: 'A beam of sunlight falling through the frame' },
+  { key: 'rays', label: 'Sun Rays', icon: 'rays', tip: 'Drag the sun to move the light, the ring to aim it' },
   { key: 'fringe', label: 'Fringe', icon: 'fringe', tip: 'Lens chromatic aberration' },
   { key: 'letterbox', label: 'Letterbox', icon: 'letterbox', tip: 'Cinema aspect bars', choices: ['Off', '2.39', '2.00', '1.85', '1.66'] },
 ];
@@ -1769,6 +1780,7 @@ uniform sampler2D u_streak;
 uniform vec2 u_size;          // output px
 uniform float u_halation, u_bloom, u_mist, u_streakAmt, u_grain, u_grainSize, u_vignette, u_leak, u_rays, u_streakTint, u_fringe, u_letter, u_mono;
 uniform float u_seed;
+uniform vec2 u_raysSrc, u_raysAim; // frame coords, y down
 uniform float u_glow;         // 1 if glow maps valid
 
 float vnoise(vec2 p){
@@ -1823,15 +1835,18 @@ void main(){
 
   // sun rays: a beam of light falling from above the frame, broken into soft shafts
   if(u_rays > 0.0){
-    vec2 src = vec2(0.58 + 0.1*fract(u_seed*0.29), 1.14);
+    // the beam starts at the light source and points at the aim point (both movable)
+    vec2 src = vec2(u_raysSrc.x, 1.0 - u_raysSrc.y), aim = vec2(u_raysAim.x, 1.0 - u_raysAim.y);
+    vec2 dir = (aim - src) * vec2(aspect, 1.0);
+    float L = max(length(dir), 0.05); dir /= L;
     vec2 q = (uv - src) * vec2(aspect, 1.0);
     float r = length(q);
-    float ang = atan(q.x, -q.y);                       // 0 = straight down
-    float cone = exp(-pow((ang + 0.32) / 0.38, 2.0));  // falls down and to the left
+    float ang = atan(q.x*dir.y - q.y*dir.x, dot(q, dir)); // 0 = along the beam
+    float cone = exp(-pow(ang / 0.38, 2.0));
     // a few broad shafts with soft gaps, not thin spokes
     float sh = vnoise(vec2(ang*6.5 + u_seed*3.1, 0.5)) * 0.75 + vnoise(vec2(ang*15.0 + 7.0, 1.5)) * 0.25;
     sh = smoothstep(0.2, 0.9, sh);
-    float m = cone * (0.4 + 0.6*sh) * exp(-r*1.1) * smoothstep(0.0, 0.3, r);
+    float m = cone * (0.4 + 0.6*sh) * exp(-1.15 * r / max(L, 0.35)) * smoothstep(0.0, 0.08 + 0.22*min(L, 1.0), r);
     vec3 beam = vec3(1.0, 0.92, 0.76) * m * u_rays * 1.35;
     // a little haze around the beam, then a screen blend so highlights never clip harshly
     lin = mix(lin, lin*0.92 + vec3(0.06, 0.05, 0.04), cone * exp(-r*1.6) * u_rays * 0.6);
@@ -2067,7 +2082,7 @@ class Renderer {
     this._pass('finish', null, w, h, { u_img: G.tex, u_glowA: gA, u_glowB: gB, u_streak: gS }, {
       u_size: [w, h], u_halation: f.halation / 100, u_bloom: f.bloom / 100, u_mist: f.mist / 100,
       u_streakAmt: f.streak / 100, u_grain: f.grain / 100, u_grainSize: f.grainSize / 100, u_vignette: f.vignette / 100,
-      u_leak: f.leak / 100, u_rays: f.rays / 100, u_streakTint: (P.streakTint || 0) / 100, u_fringe: f.fringe / 100, u_letter: LETTERBOX[Math.round(f.letterbox)] || 0,
+      u_leak: f.leak / 100, u_rays: f.rays / 100, u_raysSrc: [f.raysX, f.raysY], u_raysAim: [f.raysAX, f.raysAY], u_streakTint: (P.streakTint || 0) / 100, u_fringe: f.fringe / 100, u_letter: LETTERBOX[Math.round(f.letterbox)] || 0,
       u_mono: (P.mono || 0) / 100, u_seed: opts.seed || 1, u_glow: glow ? 1 : 0,
     });
   }
@@ -3305,9 +3320,13 @@ async function openBlob(blob, name, doc) {
   } finally { showLoading(false); }
 }
 
+// Each collection is shown on a photo that suits it (free Unsplash photos, credited in the README).
+const SAMPLE_NAMES = { cinema: 'Blue Hour', film: 'Portrait', creator: 'Summit', postcards: 'Karachi Street', galli: 'Lahore Portrait', walled: 'Badshahi', heritage: 'Wazir Khan', mono: 'Elder', mood: 'Alpine Lake' };
+const sampleUrl = c => SAMPLES[c] || SAMPLE_URL;
 async function openSample(lookId) {
-  const blob = await (await fetch(SAMPLE_URL)).blob();
-  await openBlob(blob, 'Alpine Lake');
+  const c = lookId ? findLook(lookId).c : 'mood';
+  const blob = await (await fetch(sampleUrl(c))).blob();
+  await openBlob(blob, SAMPLE_NAMES[c] || 'Alpine Lake');
   if (lookId) { A.doc.look = lookId; A.doc.amount = defaultAmount(findLook(lookId)); A.collection = findLook(lookId).c; onDocChanged(true); }
 }
 
@@ -3347,7 +3366,8 @@ function toast(msg, ms = 2400) {
 }
 
 /* ───────── home ───────── */
-let heroIndex = 0, heroTimer = 0, sampleImg = null, sampleCanvas = null;
+let heroIndex = 0, heroTimer = 0;
+const sampleCanvases = {};
 async function renderHome() {
   // recents
   const list = await Store.list();
@@ -3371,23 +3391,28 @@ async function renderHome() {
   await renderShelf();
 }
 
-async function ensureSample() {
-  if (sampleCanvas) return sampleCanvas;
-  const blob = await (await fetch(SAMPLE_URL)).blob();
-  sampleImg = await loadImage(blob);
-  sampleCanvas = scaled(sampleImg, 900);
-  return sampleCanvas;
+function ensureSample(c) {
+  const url = sampleUrl(c);
+  return sampleCanvases[url] || (sampleCanvases[url] = (async () => {
+    const img = await loadImage(await (await fetch(url)).blob());
+    return scaled(img, 900);
+  })().catch(e => { delete sampleCanvases[url]; throw e; }));
 }
 
-const FEATURED = ['print-2383', 'karachi-film', 'tungsten-800', 'desert-epic', 'neon-nights', 'portrait-400', 'moody-explorer', 'crimson-ir', 'silver-gelatin'];
+// one look per collection, each on its own photo
+const FEATURED = ['blockbuster', 'portrait-400', 'marble-sky', 'postcard', 'punch', 'kashi', 'paradise', 'golden-hour', 'silver-gelatin', 'tungsten-800', 'dhuaan', 'karachi-film'];
+let heroSrc = null;
 async function renderShelf() {
-  const src = await ensureSample();
+  $("#lookCount").textContent = LOOKS.length;
   const heroR = A.heroR;
-  heroR.setSource(src);
   const hero = $('#heroCanvas');
-  const g = geometry(src.width, src.height, emptyGeo(), 900);
+  // fetch every collection's photo in parallel
+  const srcs = {};
+  await Promise.all(COLLECTIONS.map(async col => { srcs[col.id] = await ensureSample(col.id); }));
+  const use = src => { if (heroSrc !== src) { heroR.setSource(src); heroSrc = src; } return geometry(src.width, src.height, emptyGeo(), 900); };
   const paintHero = () => {
     const look = findLook(FEATURED[heroIndex % FEATURED.length]);
+    const g = use(srcs[look.c]);
     heroR.render(resolveParams(look, defaultAmount(look)), g, { seed: 7 });
     hero.width = heroR.canvas.width; hero.height = heroR.canvas.height;
     const ctx = hero.getContext('2d');
@@ -3405,8 +3430,10 @@ async function renderShelf() {
   // shelf of collections
   const shelf = $('#shelf');
   if (!shelf.childElementCount) {
-    const g2 = geometry(src.width, src.height, emptyGeo(), 360);
     for (const col of COLLECTIONS) {
+      const src = srcs[col.id];
+      if (heroSrc !== src) { heroR.setSource(src); heroSrc = src; }
+      const g2 = geometry(src.width, src.height, emptyGeo(), 360);
       const looks = LOOKS.filter(l => l.c === col.id);
       const card = el(`<div class="collection"><div class="col-head"><h4>${col.name}</h4><span>${looks.length} looks · ${col.blurb}</span></div><div class="col-row scroller"></div></div>`);
       const row = card.querySelector('.col-row');
@@ -3424,6 +3451,41 @@ async function renderShelf() {
 
 /* ───────── editor: tabs & panels ───────── */
 const TABS = ['looks', 'fx', 'adjust', 'text', 'cut', 'crop'];
+/* Sun Rays handles: shown while the Sun Rays effect is selected and switched on */
+function updateBeamUI() {
+  const ui = $('#beamUI'); if (!ui) return;
+  const P = A.doc && params();
+  const on = !!(P && A.tab === 'fx' && A.tool.fx === 'rays' && P.rays > 0);
+  ui.hidden = !on;
+  if (!on) return;
+  const pc = v => (v * 100).toFixed(2) + '%';
+  const s = ui.querySelector('.sun'), a = ui.querySelector('.aim'), ln = ui.querySelector('line');
+  s.style.left = pc(P.raysX); s.style.top = pc(P.raysY);
+  a.style.left = pc(P.raysAX); a.style.top = pc(P.raysAY);
+  ln.setAttribute('x1', pc(P.raysX)); ln.setAttribute('y1', pc(P.raysY));
+  ln.setAttribute('x2', pc(P.raysAX)); ln.setAttribute('y2', pc(P.raysAY));
+}
+function setupBeamUI() {
+  $$('#beamUI .beam-h').forEach(h => {
+    let drag = null;
+    h.addEventListener('pointerdown', e => {
+      e.stopPropagation(); e.preventDefault();
+      h.setPointerCapture(e.pointerId); h.classList.add('drag'); haptic(6); begin();
+      drag = { id: e.pointerId };
+    });
+    h.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const r = $('#frame').getBoundingClientRect();
+      const u = (e.clientX - r.left) / r.width, v = (e.clientY - r.top) / r.height;
+      const [kx, ky] = h.dataset.h === 'src' ? ['raysX', 'raysY'] : ['raysAX', 'raysAY'];
+      A.doc.fx[kx] = clamp(u, RANGE[kx][0], RANGE[kx][1]); A.doc.fx[ky] = clamp(v, RANGE[ky][0], RANGE[ky][1]);
+      updateBeamUI(); requestRender();
+    });
+    const up = e => { if (!drag || e.pointerId !== drag.id) return; drag = null; h.classList.remove('drag'); commit(); };
+    h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+  });
+}
+
 function setTab(tab) {
   A.tab = tab;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -3437,6 +3499,7 @@ function setTab(tab) {
   if (tab === 'text') Object.keys(FONTS).filter(k => !FONTS[k].lazy).forEach(loadFont);
   drawText();
   renderPanel();
+  updateBeamUI();
   requestAnimationFrame(() => { layoutFrame(...(A.geoCache ? [A.geoCache.w, A.geoCache.h] : [1, 1])); });
 }
 
@@ -3555,14 +3618,14 @@ function panelFx(p) {
       holder.append(ruler({
         label: def.label, hint: def.tip, min: R[0], max: R[1], value: fxValue(def.key), zero: DEFAULTS[def.key],
         format: v => Math.round(v), touched: typeof A.doc.fx[def.key] === 'number',
-        onStart: begin, onInput: v => { A.doc.fx[def.key] = v; requestRender(); refreshDials(); },
-        onEnd: commit, onReset: () => { begin(); delete A.doc.fx[def.key]; commit(); build(); refreshDials(); requestRender(); },
+        onStart: begin, onInput: v => { A.doc.fx[def.key] = v; requestRender(); refreshDials(); if (def.key === 'rays') updateBeamUI(); },
+        onEnd: commit, onReset: () => { begin(); delete A.doc.fx[def.key]; commit(); build(); refreshDials(); requestRender(); updateBeamUI(); },
       }));
     }
   };
   const dials = EFFECTS.map(def => {
     const d = dial(def.key, def.label, def.icon);
-    d.onclick = () => { sel = A.tool.fx = def.key; haptic(); strip.querySelectorAll('.dial').forEach(x => x.classList.toggle('on', x === d)); build(); };
+    d.onclick = () => { sel = A.tool.fx = def.key; haptic(); strip.querySelectorAll('.dial').forEach(x => x.classList.toggle('on', x === d)); build(); updateBeamUI(); };
     strip.append(d);
     return [def, d];
   });
@@ -3575,7 +3638,7 @@ function panelFx(p) {
     });
   };
   build(); refreshDials();
-  onRefresh(p, () => { build(); refreshDials(); });
+  onRefresh(p, () => { build(); refreshDials(); updateBeamUI(); });
   p.append(holder, strip);
   requestAnimationFrame(() => { const on = strip.querySelector('.dial.on'); centerIn(on); });
 }
@@ -4678,6 +4741,7 @@ async function init() {
     if (a.dataset.a === 'clear') { begin(); A.doc.subject = null; A.subject = { key: '', canvas: null, busy: null }; commit(); setPickStatus(); requestText(); if (A.tab === 'cut') renderPanel(); }
   });
   setupStage();
+  setupBeamUI();
 
   document.addEventListener('keydown', e => {
     if (document.body.dataset.view !== 'editor' || e.target.matches('input,textarea')) return;
