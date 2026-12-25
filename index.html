@@ -1655,12 +1655,14 @@ vec3 lab2lin(vec3 c){
               -1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
               -0.0041960863*l - 0.7034186147*m + 1.7076147010*s);
 }
+// hue in degrees. atan(0, 0) is undefined and some phones return NaN for it, so pure black and grey get hue 0
+float hueDeg(vec2 ab){ if(dot(ab, ab) < 1e-12) return 0.0; float h = degrees(atan(ab.y, ab.x)); return h < 0.0 ? h + 360.0 : h; }
 float hueDist(float h, float c){ return abs(mod(h - c + 540.0, 360.0) - 180.0); }
 // warm stone, brick, sandstone, skin: anything the sky filter must never touch
-float warmness(vec3 lab){ float C = length(lab.yz), h = degrees(atan(lab.z, lab.y)); if(h < 0.0) h += 360.0;
+float warmness(vec3 lab){ float C = length(lab.yz), h = hueDeg(lab.yz);
   return (1.0 - smoothstep(30.0, 60.0, hueDist(h, 60.0))) * smoothstep(0.01, 0.035, C); }
 // sky-like colour: blue to cyan, or pale overcast grey, reasonably bright
-float skyLike(vec3 lab){ float C = length(lab.yz), h = degrees(atan(lab.z, lab.y)); if(h < 0.0) h += 360.0;
+float skyLike(vec3 lab){ float C = length(lab.yz), h = hueDeg(lab.yz);
   float blue = (1.0 - smoothstep(50.0, 115.0, hueDist(h, 235.0))) * smoothstep(0.004, 0.03, C);
   float pale = (1.0 - smoothstep(0.012, 0.035, C)) * 0.5;
   return clamp(max(blue, pale) - 1.4*warmness(lab), 0.0, 1.0) * smoothstep(0.3, 0.6, lab.x); }
@@ -1747,7 +1749,7 @@ void main(){
   float real = d2 / (d2 + u_gate*u_gate + 1e-8) / (1.0 + pow(abs(d)/0.09, 2.0));
   float sk = 0.0;
   if(u_smooth > 0.0 || u_protect > 0.0){
-    vec3 lab = lin2lab(s2l(clamp(n, 0.0, 1.0))); float hh = degrees(atan(lab.z, lab.y)); if(hh < 0.0) hh += 360.0;
+    vec3 lab = lin2lab(s2l(clamp(n, 0.0, 1.0))); float hh = hueDeg(lab.yz);
     sk = skinMask(lab.x, length(lab.yz), hh);
   }
   float amt = mix(1.0, keep, step(1e-5, u_thr)) * (1.0 - sk*u_smooth) + real*u_gain*(1.0 - sk*u_protect);
@@ -1762,7 +1764,7 @@ void main(){
   vec3 c0 = S(v_uv); vec4 n = texture(u_tex, v_uv);
   float y0 = dot(c0, W), yn = dot(n.rgb, W), k = u_chroma;
   if(u_skinC > 0.0){
-    vec3 lab = lin2lab(s2l(clamp(n.rgb, 0.0, 1.0))); float hh = degrees(atan(lab.z, lab.y)); if(hh < 0.0) hh += 360.0;
+    vec3 lab = lin2lab(s2l(clamp(n.rgb, 0.0, 1.0))); float hh = hueDeg(lab.yz);
     k = max(k, u_skinC * skinMask(lab.x, length(lab.yz), hh));
   }
   o = vec4(clamp(yn + n.a + mix(c0 - y0, n.rgb - yn, k), 0.0, 1.0), 1.0);
@@ -1847,8 +1849,7 @@ vec3 colour(vec3 v){
 
   // ---- perceptual colour (OKLCh)
   vec3 lab = lin2lab(s2l(v));
-  float L = lab.x, C = length(lab.yz), h = degrees(atan(lab.z, lab.y));
-  if(h < 0.0) h += 360.0;
+  float L = lab.x, C = length(lab.yz), h = hueDeg(lab.yz);
   float skin = skinMask(L, C, h) * u_skin;
   float hSkin = h + clamp(mod(58.0 - h + 540.0, 360.0) - 180.0, -20.0, 20.0) * 0.45; // unified skin hue
   float CSkin = C;
@@ -1906,8 +1907,10 @@ vec3 colour(vec3 v){
 const GLSL_LUT = GLSL_COMMON + GLSL_OKLAB + GLSL_SKIN + GLSL_COLOUR + `
 uniform float u_n;
 void main(){
-  vec2 p = floor(gl_FragCoord.xy);
-  o = vec4(colour(vec3(mod(p.x, u_n), p.y, floor(p.x/u_n)) / (u_n - 1.0)), 1.0);
+  // Divide at the pixel centre (x + 0.5), never at a whole multiple of u_n. Phone GPUs multiply by a rounded 1/n, so
+  // floor(33/33) can come out as 0 there; that put full red where zero red belongs, and blacks showed orange spots.
+  float slice = floor(gl_FragCoord.x/u_n);
+  o = vec4(colour(vec3(floor(gl_FragCoord.x) - slice*u_n, floor(gl_FragCoord.y), slice) / (u_n - 1.0)), 1.0);
 }`;
 
 const gradeSource = lut => GLSL_COMMON + GLSL_OKLAB + GLSL_SKIN + GLSL_SRC + (lut ? `
@@ -1915,7 +1918,8 @@ uniform sampler2D u_lut; uniform float u_n;
 vec3 colour(vec3 v){
   v = clamp(v, 0.0, 1.0) * (u_n - 1.0);
   float z = min(floor(v.b), u_n - 2.0);
-  vec2 p = (v.rg + 0.5) / vec2(u_n*u_n, u_n);
+  // stay a hair inside the slice: the next texel over belongs to another one, with red at the opposite end
+  vec2 p = (clamp(v.rg, 0.01, u_n - 1.01) + 0.5) / vec2(u_n*u_n, u_n);
   return mix(texture(u_lut, p + vec2(z/u_n, 0.0)).rgb, texture(u_lut, p + vec2((z+1.0)/u_n, 0.0)).rgb, v.b - z);
 }
 ` : GLSL_COLOUR) + `
@@ -1950,7 +1954,7 @@ void main(){
     float y0 = luma(l0);
     float dd = clamp(log2(y0 + 0.006) - log2(nb*0.125 + 0.006), -1.2, 1.2);
     vec3 lb = lin2lab(l0);
-    float hb = degrees(atan(lb.z, lb.y)); if(hb < 0.0) hb += 360.0;
+    float hb = hueDeg(lb.yz);
     float protect = 1.0 - u_protect*skinMask(lb.x, length(lb.yz), hb);
     float tone = smoothstep(0.0, 0.05, y0) * (1.0 - 0.6*smoothstep(0.55, 1.0, y0));
     texGain = u_texture > 0.0 ? dd * u_texture * 1.25 * protect * tone : dd * u_texture * 0.9;
