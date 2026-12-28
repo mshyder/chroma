@@ -325,6 +325,9 @@ body[data-tab="crop"] .cropgrid { opacity: 0.55; }
 }
 @media (hover: hover) { .btn:hover { background: #3a3a3a; } .btn.primary:hover { background: #fff; } .cell:not(.on):not(.action):hover { background: #383838; } .chip:hover, #tabs button:hover { color: var(--ink); } }
 @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.6s; } }
+
+.about-btn { min-height: 44px; padding: 0 12px; color: inherit; opacity: 0.75; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; }
+.about { padding: 8px 4px 4px; } .about h3 { margin: 0 0 10px; } .about p { margin: 0 0 8px; overflow-wrap: anywhere; line-height: 1.4; } .about .row { margin-top: 16px; }
 </style>
 </head>
 <body data-view="home">
@@ -354,7 +357,7 @@ body[data-tab="crop"] .cropgrid { opacity: 0.55; }
   <h2 class="h-sec">All <span id="lookCount">81</span> looks</h2>
   <div id="shelf"></div>
 
-  <footer class="h-foot"><p>Photos are graded on this device and never uploaded.</p><button class="btn primary" data-open>Open photo</button></footer>
+  <footer class="h-foot"><p>Photos are graded on this device and never uploaded.</p><button id="aboutBtn" class="about-btn">Version</button><button class="btn primary" data-open>Open photo</button></footer>
 </main>
 
 <section id="editor" hidden>
@@ -411,6 +414,7 @@ body[data-tab="crop"] .cropgrid { opacity: 0.55; }
 
 <script>'use strict';
 const SAMPLE_URL = "sample.jpg";
+const VERSION = "5.1.0", BUILD = '939972e86d';
 const SAMPLES = {"cinema":"samples/cinema.jpg","creator":"samples/creator.jpg","film":"samples/film.jpg","galli":"samples/galli.jpg","heritage":"samples/heritage.jpg","mono":"samples/mono.jpg","postcards":"samples/postcards.jpg","walled":"samples/walled.jpg"};
 const FONT_URLS = {};
 // ── params.js
@@ -1604,7 +1608,8 @@ const ADJUST_GROUPS = [
  *
  * guide      small maps of the photo: light, haze, sky, and a guided-filter base layer
  * enhance    edge-avoiding wavelets at output size: denoise, micro detail, skin retouch
- * grade      local light, then the look. The look itself is baked into a LUT for the live preview
+ * grade      local light, then the look. Always computed per pixel: a baked colour table is faster but came out wrong
+ *            on phone GPUs (orange spots in blacks), so do not bring one back without testing on real phones
  * lens       focus blur and prism
  * glow       highlight maps for halation, bloom, mist and streaks
  * finish     optics, vignette, grain, letterbox
@@ -1903,26 +1908,7 @@ vec3 colour(vec3 v){
 }
 `;
 
-// The same function, evaluated on a grid of colours and laid out as a strip of blue slices.
-const GLSL_LUT = GLSL_COMMON + GLSL_OKLAB + GLSL_SKIN + GLSL_COLOUR + `
-uniform float u_n;
-void main(){
-  // Divide at the pixel centre (x + 0.5), never at a whole multiple of u_n. Phone GPUs multiply by a rounded 1/n, so
-  // floor(33/33) can come out as 0 there; that put full red where zero red belongs, and blacks showed orange spots.
-  float slice = floor(gl_FragCoord.x/u_n);
-  o = vec4(colour(vec3(floor(gl_FragCoord.x) - slice*u_n, floor(gl_FragCoord.y), slice) / (u_n - 1.0)), 1.0);
-}`;
-
-const gradeSource = lut => GLSL_COMMON + GLSL_OKLAB + GLSL_SKIN + GLSL_SRC + (lut ? `
-uniform sampler2D u_lut; uniform float u_n;
-vec3 colour(vec3 v){
-  v = clamp(v, 0.0, 1.0) * (u_n - 1.0);
-  float z = min(floor(v.b), u_n - 2.0);
-  // stay a hair inside the slice: the next texel over belongs to another one, with red at the opposite end
-  vec2 p = (clamp(v.rg, 0.01, u_n - 1.01) + 0.5) / vec2(u_n*u_n, u_n);
-  return mix(texture(u_lut, p + vec2(z/u_n, 0.0)).rgb, texture(u_lut, p + vec2((z+1.0)/u_n, 0.0)).rgb, v.b - z);
-}
-` : GLSL_COLOUR) + `
+const GLSL_GRADE = GLSL_COMMON + GLSL_OKLAB + GLSL_SKIN + GLSL_SRC + GLSL_COLOUR + `
 uniform sampler2D u_clar, u_ab;
 uniform vec2 u_outSize;
 uniform vec3 u_wb;
@@ -2096,7 +2082,6 @@ uniform sampler2D u_img;
 uniform sampler2D u_glowA;   // narrow
 uniform sampler2D u_glowB;   // wide
 uniform sampler2D u_streak;
-uniform sampler2D u_noise;
 uniform vec2 u_size;          // full frame, px
 uniform float u_halation, u_bloom, u_mist, u_streakAmt, u_grain, u_grainSize, u_vignette, u_leak, u_rays, u_streakTint, u_fringe, u_letter, u_mono;
 uniform float u_seed;
@@ -2187,13 +2172,13 @@ void main(){
 
   vec3 v = l2s(lin);
 
-  // film grain: scaled to the frame, strongest in the midtones, read from a tile made once at startup
+  // film grain: scaled to the frame, strongest in the midtones
   if(u_grain > 0.0){
-    vec2 p = (uv * vec2(aspect, 1.0)) * mix(1500.0, 320.0, u_grainSize) / 256.0;
-    vec4 g = texture(u_noise, p + u_seed*0.137), g2 = texture(u_noise, mat2(0.8, 0.6, -0.6, 0.8)*p*1.93 + 0.37);
-    float n = (g.r - 0.5)*0.72 + (g2.r - 0.5)*0.42;
+    vec2 p = uv * vec2(aspect, 1.0) * mix(1500.0, 320.0, u_grainSize) + u_seed*17.0;
+    float n = (vnoise(p) + 0.5*vnoise(p*2.13 + 31.7) + 0.25*vnoise(p*4.31 + 7.3)) / 1.75 - 0.5;
+    vec3 nc = vec3(vnoise(p*1.7 + 3.1), vnoise(p*1.7 + 11.9), vnoise(p*1.7 + 23.4)) - 0.5;
     float lv = luma(v), amp = u_grain * 0.42 * (0.3 + 2.8*lv*(1.0-lv));
-    v += (n + (g.gba - 0.5)*0.35*(1.0 - u_mono)) * amp;
+    v += (n + nc*0.35*(1.0 - u_mono)) * amp;
   }
 
   // letterbox
@@ -2348,10 +2333,9 @@ void main(){
 /* Chroma: WebGL 2 renderer.
  *
  * Work is cached per stage. Each stage has a key made of the settings it reads, and only stages whose key
- * changed run again: moving Grain redraws one pass, moving Warmth re-bakes a small LUT and skips denoise.
+ * changed run again: moving Grain redraws one pass, moving Warmth skips denoise.
  * Results live in named slots, so a low-res live preview and the settled one keep separate targets.
  */
-const LUT_N = 33;
 const FULL_TILE = [0, 0, 1, 1];
 
 class Renderer {
@@ -2374,19 +2358,19 @@ class Renderer {
     this.parallel = gl.getExtension('KHR_parallel_shader_compile');
     this.maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     this.vao = gl.createVertexArray();
-    this.progs = {}; this.slots = {}; this.srcs = {}; this.keys = {}; this.ver = 0; this.lutKey = null; this.curveKey = null;
+    this.progs = {}; this.slots = {}; this.srcs = {}; this.keys = {}; this.ver = 0; this.curveKey = null;
     this.curveTex = this._texture(256, 1, null, gl.RGBA8, gl.LINEAR);
     this.black = this._texture(1, 1, new Uint8Array([0, 0, 0, 255]), gl.RGBA8, gl.NEAREST);
-    this.noise = null; this.lut = null;
+    this.noise = null;
   }
 
   /* ───────── programs: compiled the first time they are needed, or ahead of time by warm() ───────── */
   _begin(name) {
     if (this.progs[name]) return this.progs[name];
     const fs = { copy: GLSL_COPY, down: GLSL_DOWN, coef: GLSL_COEF, blur: GLSL_BLUR, wave: GLSL_WAVE, waveout: GLSL_WAVEOUT, streak: GLSL_STREAK,
-      extract: GLSL_EXTRACT, lut: GLSL_LUT, grade: null, gradeLut: null, lens: GLSL_LENS, finish: GLSL_FINISH, noise: GLSL_NOISE, material: GLSL_MATERIAL, upscale: GLSL_UPSCALE };
+      extract: GLSL_EXTRACT, grade: GLSL_GRADE, lens: GLSL_LENS, finish: GLSL_FINISH, noise: GLSL_NOISE, material: GLSL_MATERIAL, upscale: GLSL_UPSCALE };
     const gl = this.gl, p = gl.createProgram(), sh = [];
-    const src = name === 'grade' ? gradeSource(false) : name === 'gradeLut' ? gradeSource(true) : fs[name];
+    const src = fs[name];
     for (const [type, code] of [[gl.VERTEX_SHADER, GLSL_VERT], [gl.FRAGMENT_SHADER, src]]) {
       const s = gl.createShader(type); gl.shaderSource(s, code); gl.compileShader(s); gl.attachShader(p, s); sh.push(s);
     }
@@ -2419,17 +2403,17 @@ class Renderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap || gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap || gl.CLAMP_TO_EDGE);
-    const type = fmt === gl.RGBA16F ? gl.HALF_FLOAT : fmt === gl.RGB10_A2 ? gl.UNSIGNED_INT_2_10_10_10_REV : gl.UNSIGNED_BYTE;
+    const type = fmt === gl.RGBA16F ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
     gl.texImage2D(gl.TEXTURE_2D, 0, fmt, w, h, 0, gl.RGBA, type, data);
     return t;
   }
-  // depth: '10' ten bits per channel (same memory as 8-bit, no banding between passes) · 'hdr' half float
+  // plain 8-bit, or 'hdr' for half float
   _target(slot, name, w, h, depth) {
     const gl = this.gl, S = this.slots[slot] || (this.slots[slot] = {});
     let t = S[name];
     if (t && t.w === w && t.h === h) return t;
     if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fb); }
-    const fmt = depth === 'hdr' ? (this.half ? gl.RGBA16F : gl.RGBA8) : depth === '10' ? gl.RGB10_A2 : gl.RGBA8;
+    const fmt = depth === 'hdr' ? (this.half ? gl.RGBA16F : gl.RGBA8) : gl.RGBA8;
     const tex = this._texture(w, h, null, fmt, gl.LINEAR), fb = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
@@ -2524,7 +2508,7 @@ class Renderer {
 
   /* P: resolved params · g: {w,h,mat} the full output frame
    * opts: src, slot, seed, neutral (show the original), split (0..1, original left of the line),
-   *       tile {rect:[x,y,w,h] of the frame, w, h px, maps: slot holding this frame's guide and glow} , exact (skip the LUT) */
+   *       tile {rect:[x,y,w,h] of the frame, w, h px, maps: slot holding this frame's guide and glow} */
   render(P, g, opts = {}) {
     const src = this.srcs[opts.src || 'photo'];
     if (!src || this.lost) return false;
@@ -2563,7 +2547,7 @@ class Renderer {
     const smooth = P.smooth / 100, denoise = P.denoise / 100, detail = P.detail / 100, protect = clamp(smooth * 1.2 + P.skin / 125, 0, 0.8);
     if (!plain && this.half && (denoise || detail || smooth)) {
       kE = `${base}|e${P.denoise.toFixed(1)},${P.detail.toFixed(1)},${P.smooth.toFixed(1)},${protect.toFixed(2)}`;
-      const E = this._target(slot, 'enh', w, h, '10');
+      const E = this._target(slot, 'enh', w, h);
       this._stage(E, kE, () => {
         const pair = [this._target(slot, 'wA', w, h, 'hdr'), this._target(slot, 'wB', w, h, 'hdr')];
         const levels = clamp(Math.round(Math.log2(long / 1000 * 8)), 3, 5);
@@ -2593,9 +2577,8 @@ class Renderer {
       u_clarity: P.clarity / 100, u_sharpen: P.sharpen / 100, u_rolloff: P.rolloff / 100, u_structure: P.structure / 100, u_hdr: P.hdr / 100,
       u_texture: P.texture / 100, u_dehaze: P.dehaze / 100, u_sky: P.sky / 100 };
     const kLook = plain ? 'plain' : keyOf(look) + P.curveKey;
-    const useLut = !plain && !opts.exact && w * h > 5 * LUT_N ** 3;
-    const kG = `${kE}|${kLook}|${plain ? '' : keyOf(light)}|${useLut ? 1 : 0}`;
-    const G = this._target(slot, 'grade', w, h, '10');
+    const kG = `${kE}|${kLook}|${plain ? '' : keyOf(light)}`;
+    const G = this._target(slot, 'grade', w, h);
     this._stage(G, kG, () => {
       if (plain) return this._pass('copy', G, w, h, { u_src: inTex }, inAt);
       if (this.curveKey !== P.curveKey) {
@@ -2603,14 +2586,8 @@ class Renderer {
         gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, curveLUT(P.curves, P.curveAmount));
         this.curveKey = P.curveKey;
       }
-      let lut = null;
-      if (useLut) {
-        const L = this._target('shared', 'lut', LUT_N * LUT_N, LUT_N, this.half ? 'hdr' : '10');
-        this._stage(L, kLook, () => this._pass('lut', L, LUT_N * LUT_N, LUT_N, { u_curve: this.curveTex }, { ...look, u_n: LUT_N }));
-        lut = L.tex;
-      }
-      this._pass(useLut ? 'gradeLut' : 'grade', G, w, h, { u_src: inTex, u_clar: guide, u_ab: ab, u_curve: this.curveTex, u_lut: lut },
-        { ...inAt, ...look, ...light, u_outSize: [w, h], u_texR: Math.max(1, long / 1000), u_protect: Math.max(protect, P.skin ? 0.75 : 0.3), u_n: LUT_N });
+      this._pass('grade', G, w, h, { u_src: inTex, u_clar: guide, u_ab: ab, u_curve: this.curveTex },
+        { ...inAt, ...look, ...light, u_outSize: [w, h], u_texR: Math.max(1, long / 1000), u_protect: Math.max(protect, P.skin ? 0.75 : 0.3) });
       G.mips = false;
     });
 
@@ -2619,7 +2596,7 @@ class Renderer {
     if (P.blur || P.prism) {
       const lens = { u_aspect: W / H, u_blur: P.blur / 100, u_band: P.blurMode > 0.5 ? 1 : 0, u_size: P.blurSize / 100 * 0.5, u_prism: P.prism / 100, u_focus: [P.blurX, 1 - P.blurY], u_radius: P.blur / 100 * 0.03 * long };
       kL = kG + '|l' + keyOf(lens);
-      const L = this._target(slot, 'lens', w, h, '10');
+      const L = this._target(slot, 'lens', w, h);
       this._stage(L, kL, () => {
         gl.bindTexture(gl.TEXTURE_2D, G.tex);
         if (P.blur) { gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); }
@@ -2660,8 +2637,8 @@ class Renderer {
 
     /* finish, then the material it is printed on */
     const mat2 = P.paper || P.weave || P.dust || P.dots || P.tape;
-    const F = mat2 ? this._target(slot, 'fin', w, h, '10') : null;
-    this._pass('finish', F, w, h, { u_img: img.tex, u_glowA: gA, u_glowB: gB, u_streak: gS, u_noise: P.grain ? this._noise() : null }, {
+    const F = mat2 ? this._target(slot, 'fin', w, h) : null;
+    this._pass('finish', F, w, h, { u_img: img.tex, u_glowA: gA, u_glowB: gB, u_streak: gS }, {
       u_tile: rect, u_size: [W, H], u_halation: P.halation / 100, u_bloom: P.bloom / 100, u_mist: P.mist / 100,
       u_streakAmt: P.streak / 100, u_grain: P.grain / 100, u_grainSize: P.grainSize / 100, u_vignette: P.vignette / 100,
       u_leak: P.leak / 100, u_rays: P.rays / 100, u_raysSrc: [P.raysX, P.raysY], u_raysAim: [P.raysAX, P.raysAY], u_streakTint: (P.streakTint || 0) / 100,
@@ -5489,7 +5466,7 @@ async function renderExport(opt, onStep) {
     const span = () => Math.ceil((T + pad * 2 + 64) / 64) * 64, tw = nx === 1 ? W : span(), th = ny === 1 ? H : span(), from = v => Math.max(0, Math.floor((v - pad) / 64) * 64);
     for (let j = 0, n = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = i * T, y = j * T, w = Math.min(T, W - x), h = Math.min(T, H - y), ox = nx === 1 ? 0 : from(x), oy = ny === 1 ? 0 : from(y);
-      R.render(P, g, { src: name, slot: 'tile', seed, exact: true, tile: { rect: [ox / W, 1 - (oy + th) / H, tw / W, th / H], w: tw, h: th, maps: 'maps' } });
+      R.render(P, g, { src: name, slot: 'tile', seed, tile: { rect: [ox / W, 1 - (oy + th) / H, tw / W, th / H], w: tw, h: th, maps: 'maps' } });
       cx.drawImage(R.canvas, x - ox, y - oy, w, h, x, y, w, h);
       onStep && onStep(++n / (nx * ny)); await new Promise(r => setTimeout(r));
     }
@@ -5626,11 +5603,12 @@ async function init() {
   }
   A.myLooks = Store.myLooks(); A.favs = Store.favs();
   A.off.warm(['grade', 'finish', 'copy', 'down', 'coef', 'blur']);
-  setTimeout(() => A.main.warm(['gradeLut', 'lut', 'grade', 'finish', 'copy', 'down', 'coef', 'blur', 'extract', 'wave', 'waveout']), 1200);
+  setTimeout(() => A.main.warm(['grade', 'finish', 'copy', 'down', 'coef', 'blur', 'extract', 'wave', 'waveout']), 1200);
   setTimeout(() => A.off.warm(['wave', 'waveout', 'extract', 'streak', 'lens', 'material', 'noise']), 400);
 
   const file = $('#file');
   $$('[data-open]').forEach(b => { b.onclick = () => { file.value = ''; file.click(); }; });
+  $('#aboutBtn').onclick = aboutSheet; $('#aboutBtn').textContent = `Version ${VERSION}`;
   $('#sampleBtn').onclick = e => openSample(e.currentTarget.dataset.look);
   file.onchange = () => { const f = file.files && file.files[0]; if (f) openBlob(f, f.name); };
 
@@ -5656,7 +5634,7 @@ async function init() {
   showView('home');
   if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/localhost|127\.0\.0\.1/.test(location.hostname)) {
     const hadController = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register('sw.js').then(reg => {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
       document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
     }).catch(() => {});
     // a new version took over: reload at once on the home screen, or the next time you get there
@@ -5667,8 +5645,49 @@ async function init() {
   }
   openShared();
   // debug and testing hook
-  window.chroma = { A, openBlob, openSample, params, LOOKS, findLook, onDocChanged, setTab, addText, renderExport, renderMain, Subject, Store,
+  window.chroma = { A, openBlob, openSample, params, LOOKS, findLook, onDocChanged, setTab, addText, renderExport, renderMain, Subject, Store, graphicsCheck,
     async openURL(url, look) { const b = await (await fetch(url)).blob(); await openBlob(b, 'Test', null, look && findLook(look)); } };
+}
+/* ───────── version and graphics check ─────────
+ * Draws dark patches through every look on this device's own graphics chip and looks for blacks that turn orange. */
+async function graphicsCheck(R, looks = LOOKS) {
+  const cols = 64, rows = 8, bw = 10, bh = 40, W = cols * bw, H = rows * bh, casts = [[0, 0, 0], [2, 0, 0], [4, 1, 0], [0, 2, 0], [0, 0, 3], [3, 0, 3], [6, 3, 0], [0, 2, 5]];
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  casts.forEach((k, r) => { for (let i = 0; i < cols; i++) { x.fillStyle = `rgb(${i + k[0]},${i + k[1]},${i + k[2]})`; x.fillRect(i * bw, r * bh, bw, bh); } });
+  R.setSource(c, 'check', { mips: false });
+  const bad = [], g = geometry(W, H, emptyGeo(), W);
+  for (const l of looks) {
+    const P = resolveParams(l, defaultAmount(l), emptyAdj(), {});
+    for (const k of ['grain', 'leak', 'rays', 'dust', 'dots', 'tape', 'paper', 'weave', 'letterbox', 'blur', 'prism', 'fringe', 'vignette']) P[k] = 0;
+    R.render(P, g, { src: 'check', slot: 'check', seed: 1 });
+    x.drawImage(R.canvas, 0, 0);
+    const d = x.getImageData(0, 0, W, H).data, warm = (i, r) => { const o = ((r * bh + bh / 2) * W + i * bw + bw / 2) * 4; return d[o] - d[o + 2]; };
+    let worst = 0;
+    for (let r = 0; r < rows; r++) for (let i = 1; i < cols - 1; i++) worst = Math.max(worst, warm(i, r) - Math.max(warm(i - 1, r), warm(i + 1, r)), i < 12 ? warm(i, r) - warm(i + 8, r) - 24 : 0);
+    if (worst > 14) bad.push(`${l.name} (${worst})`);
+    await new Promise(r => setTimeout(r));
+  }
+  R.dropSource('check'); R.freeSlot('check');
+  return bad;
+}
+async function aboutSheet() {
+  haptic();
+  const gl = A.off.gl, info = gl.getExtension('WEBGL_debug_renderer_info'), gpu = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : 'Unknown';
+  const body = el(`<div class="about"><h3>Chroma ${VERSION}</h3><p>Build ${BUILD}</p><p>Graphics: ${esc(gpu)}</p><p class="chk">Checking colours on this device</p><div class="row"><button class="btn primary" data-a="update">Get the latest version</button></div></div>`);
+  $('[data-a="update"]', body).onclick = async e => {
+    e.currentTarget.disabled = true; e.currentTarget.textContent = 'Updating';
+    try { // forget the stored copy of the app; projects and the subject finder are kept
+      const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); if (reg) await reg.unregister();
+      if ('caches' in window) for (const k of await caches.keys()) if (k.startsWith('chroma-')) await caches.delete(k);
+      await fetch(location.pathname, { cache: 'reload' });
+    } catch (err) {}
+    location.replace(location.pathname + '?u=' + Date.now());
+  };
+  openSheet(body);
+  let text; try { const bad = await graphicsCheck(A.off); A.off.deckOwner = null; text = bad.length ? `Colour check found a problem in ${bad.length} looks: ${bad.slice(0, 5).join(', ')}` : `Colour check passed: blacks stay clean in all ${LOOKS.length} looks`; }
+  catch (err) { text = 'Colour check could not run: ' + err.message; }
+  $('.chk', body).textContent = text;
 }
 function restoreGraphics() { // phones drop graphics memory when the app is in the background
   if (!A.proxy) return;
